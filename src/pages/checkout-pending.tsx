@@ -6,6 +6,7 @@ import V2Header from '../v2-components/V2Header';
 import V2Footer from '../v2-components/V2Footer';
 import { clearCartState } from '../client/cart';
 import { markMetaEventOnce, trackMetaPurchase } from '../client/meta-pixel';
+import { get_key } from '../utils/persistence';
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 24; // ~60 seconds total
@@ -24,6 +25,7 @@ export default function CheckoutPending() {
   const [dots, setDots] = useState('.');
   const pollCount = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const inFlight = useRef(false);
 
   // Animate dots
   useEffect(() => {
@@ -35,10 +37,19 @@ export default function CheckoutPending() {
     if (!encPackedUID) return;
 
     const poll = async () => {
+      // Onceki yoklama bitmeden yenisi baslamaz (serv bu cevapta etkinlik acabiliyor).
+      if (inFlight.current) return;
+      inFlight.current = true;
       pollCount.current += 1;
 
       try {
-        const res = await fetch(`${SERV_ROOT}/api/purchase/${encPackedUID}/status`);
+        // Ne: Tarayicida hesap girisi varsa hesap token'i da gider.
+        // Neden: Giris yapmis host kendi e-postasiyla yeni paket aldiysa serv etkinligi hemen
+        //        hesabina acar ve `attached` doner; kayit linki ekrani gosterilmez (Fatih 28 Kasim).
+        const headers: Record<string, string> = {};
+        const accountToken = await get_key('tkn').catch(() => null);
+        if (accountToken) headers['Authorization'] = `Bearer ${accountToken}`;
+        const res = await fetch(`${SERV_ROOT}/api/purchase/${encPackedUID}/status`, { headers });
 
         if (!res.ok) {
           if (timerRef.current) clearInterval(timerRef.current);
@@ -115,6 +126,10 @@ export default function CheckoutPending() {
             });
           }
           await clearCartState();
+          if (data.attached) {
+            window.location.replace(data.return_url || '/events');
+            return;
+          }
           sendToMsg({
             title: 'Payment Successful!',
             message: `A signup link has been sent to ${data.email}`,
@@ -126,6 +141,8 @@ export default function CheckoutPending() {
         }
       } catch {
         // Network error — keep polling
+      } finally {
+        inFlight.current = false;
       }
     };
 
