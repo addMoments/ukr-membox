@@ -554,15 +554,15 @@ function AdminProducts() {
           {at('admin.products.bulletsHint', 'Enter one bullet item per line. These lines are shown with green check marks on Services and Prices.', 'Вводьте один пункт на рядок. Ці рядки показуються із зеленими позначками в Послугах і цінах.')}
         </p>
         <label className="admin-product-field">
-          <span className="admin-product-field-label">{at('admin.products.moreBulletsEn', '"What else is included?" (EN, one line per item)', '«Що ще входить?» (EN, один пункт на рядок)')}</span>
+          <span className="admin-product-field-label">{at('admin.products.moreBulletsEn', '"What else is included?" (EN, one line per item)', '«Що ще у пропозиції?» (EN, один пункт на рядок)')}</span>
           <textarea name="more_bullets_en" className="admin-product-input admin-product-textarea" defaultValue={product.options.more_bullets_en || ''} />
         </label>
         <label className="admin-product-field">
-          <span className="admin-product-field-label">{at('admin.products.moreBulletsUk', '"What else is included?" (UK, one line per item)', '«Що ще входить?» (UK, один пункт на рядок)')}</span>
+          <span className="admin-product-field-label">{at('admin.products.moreBulletsUk', '"What else is included?" (UK, one line per item)', '«Що ще у пропозиції?» (UK, один пункт на рядок)')}</span>
           <textarea name="more_bullets_uk" className="admin-product-input admin-product-textarea" defaultValue={product.options.more_bullets_uk || ''} />
         </label>
         <p className="admin-product-field-hint">
-          {at('admin.products.moreBulletsHint', 'Shown under the bullets when the visitor clicks "What else is included?". Leave empty to hide the link.', 'Показується під пунктами, коли відвідувач натискає «Що ще входить?». Залиште порожнім, щоб приховати посилання.')}
+          {at('admin.products.moreBulletsHint', 'Shown under the bullets when the visitor clicks "What else is included?". Leave empty to hide the link.', 'Показується під пунктами, коли відвідувач натискає «Що ще у пропозиції?». Залиште порожнім, щоб приховати посилання.')}
         </p>
         <label className="admin-product-field">
           <span className="admin-product-field-label">{at('admin.products.packagePrice', 'Package Price', 'Ціна пакета')}</span>

@@ -280,7 +280,7 @@ function ParticipantAlbum() {
       if (outcome === 'needs_tap') {
         showSaveNote(textOr('guest.save.tapAgain', 'Ready. Tap “Save to Photos” again.', 'Готово. Натисніть «Зберегти у Фото» ще раз.'), 8000);
       } else if (outcome === 'downloaded' && isAppleMobile()) {
-        showSaveNote(textOr('guest.save.filesApp', 'Saved to the Files app. To add it to Photos, open it there and save it to Photos.', 'Збережено в застосунку «Файли». Щоб додати у «Фото», відкрийте файл там і збережіть у «Фото».'), 9000);
+        showSaveNote(textOr('guest.save.filesApp', 'Saved to the Files app, in Downloads.', 'Збережено в застосунку «Файли», у папці «Завантаження».'), 7000);
       } else {
         showSaveNote(null);
       }
@@ -668,9 +668,9 @@ function ParticipantAlbum() {
               {album.guest_upload && (
                 <p className="guest-album-upload-limit">{textOr('guest.upload.maxPerUpload', 'You can upload up to {{max}} files at a time.', 'За один раз ви можете завантажити до {{max}} файлів.', { max: MAX_FILES_PER_UPLOAD })}</p>
               )}
-              {/* AM-16: iPhone'da ZIP Fotograflar'a degil Dosyalar'a gider; tek tek kaydetme yolunu soyle. */}
+              {/* AM-16 / Fatih 1 Aralik: iPhone'da kaydedilen her sey (tek fotograf da, ZIP de) Dosyalar > Indirilenler'e gider. */}
               {canDownloadAll && isAppleMobile() && (
-                <p className="guest-album-zip-note">{textOr('guest.save.zipIos', 'On iPhone, the ZIP is saved to the Files app. To add a photo to Photos, open it here and tap “Save to Photos”.', 'На iPhone ZIP-архів зберігається в застосунку «Файли». Щоб додати фото у «Фото», відкрийте його тут і натисніть «Зберегти у Фото».')}</p>
+                <p className="guest-album-zip-note">{textOr('guest.save.zipIos', 'On iPhone, saved photos and ZIP files go to the Files app, in Downloads.', 'На iPhone збережені фото та ZIP-архіви потрапляють у застосунок «Файли», у папку «Завантаження».')}</p>
               )}
               {downloadError && <p className="guest-album-lock-error">{downloadError}</p>}
               {!galleryVisible && (

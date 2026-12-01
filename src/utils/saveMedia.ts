@@ -39,7 +39,11 @@ const canShareFiles = () => {
 };
 
 // true: kaydetme paylasim menusuyle Fotograflar'a gider (dugme metni ve simgesi buna gore).
-export const savesToPhotos = () => isAppleMobile() && canShareFiles();
+// 1 Aralik 2026 KAPATILDI (Fatih, video): Fotograflar indirilen fotografi cekim tarihine koyuyor (EXIF korunuyor),
+// misafirin kendi fotograflarinin arasina karisiyor; "onceki usul" istendi: iPhone'da da indirme, dosya
+// Dosyalar > Indirilenler'e ayri iner. Paylasim yolu kodda duruyor; geri acmak icin bu bayrak.
+const SAVE_TO_PHOTOS_ON_APPLE_MOBILE = false;
+export const savesToPhotos = () => SAVE_TO_PHOTOS_ON_APPLE_MOBILE && isAppleMobile() && canShareFiles();
 
 const pending = new Map<string, Promise<File>>();
 const ready = new Map<string, File>();

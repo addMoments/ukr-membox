@@ -629,8 +629,8 @@
             "save": "Save",
             "preparing": "Preparing the file…",
             "tapAgain": "Ready. Tap “Save to Photos” again.",
-            "filesApp": "Saved to the Files app. To add it to Photos, open it there and save it to Photos.",
-            "zipIos": "On iPhone, the ZIP is saved to the Files app. To add a photo to Photos, open it here and tap “Save to Photos”."
+            "filesApp": "Saved to the Files app, in Downloads.",
+            "zipIos": "On iPhone, saved photos and ZIP files go to the Files app, in Downloads."
         },
         "upload": {
             "inQueue": "In queue",

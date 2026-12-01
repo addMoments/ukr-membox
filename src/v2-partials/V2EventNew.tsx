@@ -531,7 +531,7 @@ export function PackageCard({ id, displayName, displayDescription, displayBullet
               }}
             >
               <i className={`fa-solid ${moreOpen ? 'fa-minus' : 'fa-angles-down'}`} aria-hidden="true" />
-              {textOr('paywall.moreIncluded', 'What else is included?', 'Що ще входить?')}
+              {textOr('paywall.moreIncluded', 'What else is included?', 'Що ще у пропозиції?')}
             </button>
             {moreOpen && (
               <ul id={moreId} className="event-new-package-more-list">
