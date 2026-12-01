@@ -396,9 +396,16 @@ function V2Checkout() {
         }
       }
 
+      // Ne: Tarayicida hesap girisi varsa hesap token'i da gider.
+      // Neden: Giris yapmis host kendi e-postasiyla aliyorsa serv siparise hesabi yazar; LiqPay
+      //        bildirimi etkinligi hemen hesaba acar, host siteye donmese de (Fatih 30 Kasim).
+      const accountToken = await get_key('tkn').catch(() => null);
       fetch(`${SERV_ROOT}/api/purchase`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accountToken ? { Authorization: `Bearer ${accountToken}` } : {}),
+        },
         body: JSON.stringify({
           provider_id: "liqpay",
           purchase_info: cartStateData,
