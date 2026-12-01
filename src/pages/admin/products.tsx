@@ -210,6 +210,11 @@ function AdminProducts() {
     const storageGb = readNumber(formData.get('storage_gb'));
     const guestMediaCount = readNumber(formData.get('guest_media_count'));
     const guestStorageGb = readNumber(formData.get('guest_storage_gb'));
+    // Album ve collaborator siniri (Fatih 1 Aralik 2026): bos alan sinirsiz (-1) demek.
+    const albumCount = readNumber(formData.get('album_count')) ?? -1;
+    const collaboratorCount = readNumber(formData.get('collaborator_count')) ?? -1;
+    const moreBulletsEn = (formData.get('more_bullets_en') || '').toString().trim();
+    const moreBulletsUk = (formData.get('more_bullets_uk') || '').toString().trim();
     const activationPeriod = readNumber(formData.get('activation_period_days'));
     const storagePeriod = readNumber(formData.get('storage_period_days'));
     const voiceIncluded = formData.get('voice_included') === 'on';
@@ -217,6 +222,8 @@ function AdminProducts() {
 
     if (guestCount === null || guestCount < -1) errors.push(at('admin.products.errors.guestMin', 'Guest count must be greater than or equal to -1.', 'Кількість гостей має бути більшою або дорівнювати -1.'));
     if (mediaCount === null || mediaCount < -1) errors.push(at('admin.products.errors.mediaMin', 'Media count must be greater than or equal to -1.', 'Кількість фото/відео має бути більшою або дорівнювати -1.'));
+    if (albumCount < -1 || !Number.isInteger(albumCount)) errors.push(at('admin.products.errors.albumMin', 'Albums must be a whole number, -1 or greater.', 'Кількість альбомів має бути цілим числом, не меншим за -1.'));
+    if (collaboratorCount < -1 || !Number.isInteger(collaboratorCount)) errors.push(at('admin.products.errors.collaboratorMin', 'Collaborators must be a whole number, -1 or greater.', 'Кількість співорганізаторів має бути цілим числом, не меншим за -1.'));
     if (activationPeriod === null || activationPeriod <= 0) errors.push(at('admin.products.errors.activationPositive', 'Activation period must be greater than 0.', 'Період активації має бути більше 0.'));
     if (storagePeriod === null || storagePeriod <= 0) errors.push(at('admin.products.errors.storagePositive', 'Storage period must be greater than 0.', 'Період зберігання має бути більше 0.'));
     // Ozel paketlerde saklama aktivasyondan itibaren toplam: yukleme suresinden kisa olamaz (backend de reddeder).
@@ -238,6 +245,10 @@ function AdminProducts() {
             storage_gb: storageGb ?? undefined,
             guest_media_count: guestMediaCount ?? undefined,
             guest_storage_gb: guestStorageGb ?? undefined,
+            album_count: albumCount,
+            collaborator_count: collaboratorCount,
+            more_bullets_en: moreBulletsEn,
+            more_bullets_uk: moreBulletsUk,
             activation_period_days: activationPeriod ?? undefined,
             storage_period_days: storagePeriod ?? undefined,
             voice_included: voiceIncluded,
@@ -543,6 +554,17 @@ function AdminProducts() {
           {at('admin.products.bulletsHint', 'Enter one bullet item per line. These lines are shown with green check marks on Services and Prices.', 'Вводьте один пункт на рядок. Ці рядки показуються із зеленими позначками в Послугах і цінах.')}
         </p>
         <label className="admin-product-field">
+          <span className="admin-product-field-label">{at('admin.products.moreBulletsEn', '"What else is included?" (EN, one line per item)', '«Що ще входить?» (EN, один пункт на рядок)')}</span>
+          <textarea name="more_bullets_en" className="admin-product-input admin-product-textarea" defaultValue={product.options.more_bullets_en || ''} />
+        </label>
+        <label className="admin-product-field">
+          <span className="admin-product-field-label">{at('admin.products.moreBulletsUk', '"What else is included?" (UK, one line per item)', '«Що ще входить?» (UK, один пункт на рядок)')}</span>
+          <textarea name="more_bullets_uk" className="admin-product-input admin-product-textarea" defaultValue={product.options.more_bullets_uk || ''} />
+        </label>
+        <p className="admin-product-field-hint">
+          {at('admin.products.moreBulletsHint', 'Shown under the bullets when the visitor clicks "What else is included?". Leave empty to hide the link.', 'Показується під пунктами, коли відвідувач натискає «Що ще входить?». Залиште порожнім, щоб приховати посилання.')}
+        </p>
+        <label className="admin-product-field">
           <span className="admin-product-field-label">{at('admin.products.packagePrice', 'Package Price', 'Ціна пакета')}</span>
           <input name="price" type="number" min={0} step="0.01" className="admin-product-input" defaultValue={product.price} />
         </label>
@@ -577,11 +599,19 @@ function AdminProducts() {
           <span className="admin-product-field-label">{at('admin.products.guestStorageGb', 'Storage per guest (GB)', 'Місце на гостя (ГБ)')}</span>
           <input name="guest_storage_gb" type="number" min={-1} step="1" className="admin-product-input" defaultValue={product.options.guest_storage_gb} />
         </label>
+        <label className="admin-product-field">
+          <span className="admin-product-field-label">{at('admin.products.albumCount', 'Albums (including the main album)', 'Альбоми (разом з основним)')}</span>
+          <input name="album_count" type="number" min={-1} step="1" className="admin-product-input" defaultValue={product.options.album_count} />
+        </label>
+        <label className="admin-product-field">
+          <span className="admin-product-field-label">{at('admin.products.collaboratorCount', 'Collaborators (besides the owner)', 'Співорганізатори (крім власника)')}</span>
+          <input name="collaborator_count" type="number" min={-1} step="1" className="admin-product-input" defaultValue={product.options.collaborator_count} />
+        </label>
         <p className="admin-product-field-hint">
           {at(
             'admin.products.limitsHint',
-            'Enter -1 for no limit. The three fields above cap the whole event and each single guest; a guest who reaches a limit is told which one.',
-            'Введіть -1, щоб зняти обмеження. Три поля вище обмежують усю подію та кожного окремого гостя; гість, який досягне ліміту, побачить, якого саме.',
+            'Enter -1 for no limit (an empty albums or collaborators field also means no limit). The upload fields cap the whole event and each single guest; a guest who reaches a limit is told which one. The albums and collaborators fields stop the host from adding more; existing ones stay.',
+            'Введіть -1, щоб зняти обмеження (порожнє поле альбомів чи співорганізаторів теж означає без обмежень). Поля завантаження обмежують усю подію та кожного окремого гостя; гість, який досягне ліміту, побачить, якого саме. Поля альбомів і співорганізаторів не дають організатору додати більше; наявні залишаються.',
           )}
         </p>
         <label className="admin-product-field">

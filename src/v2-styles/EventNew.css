@@ -416,14 +416,68 @@
   margin: 0;
 }
 
-.event-new-package-features {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 40px;
+/* Ozellikler + "What else is included?" (Fatih 1 Aralik 2026). Eskiden ul'nin kendisi buyuyordu. */
+.event-new-package-body {
   display: flex;
   flex-direction: column;
   gap: 20px;
   flex-grow: 1;
+  margin: 0 0 40px;
+}
+
+.event-new-package-features {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.event-new-package-more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1A1D21;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.event-new-package-more-toggle i {
+  font-size: 12px;
+  width: 14px;
+}
+
+.event-new-package-more-list {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.event-new-package-more-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4B5563;
+  line-height: 1.4;
+}
+
+.event-new-package-more-list li i {
+  color: #D2E823;
+  font-size: 14px;
+  margin-top: 2px;
 }
 
 .event-new-package-feature {

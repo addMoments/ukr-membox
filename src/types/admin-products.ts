@@ -5,6 +5,12 @@ export interface AdminProductOptions {
   storage_gb?: number;
   guest_media_count?: number;
   guest_storage_gb?: number;
+  // Album ve collaborator siniri (Fatih 1 Aralik 2026, 30-package-limits.sql). -1 ya da yok = sinirsiz.
+  album_count?: number;
+  collaborator_count?: number;
+  // "What else is included?" satirlari (Fatih 1 Aralik 2026), satir basina bir madde.
+  more_bullets_en?: string;
+  more_bullets_uk?: string;
   activation_days?: number;
   storage_days?: number;
   voice_included?: boolean;
@@ -67,6 +73,11 @@ export interface UpdateAdminProductPayload {
   storage_gb?: number;
   guest_media_count?: number;
   guest_storage_gb?: number;
+  album_count?: number;
+  collaborator_count?: number;
+  // Bos metin listeyi kaldirir.
+  more_bullets_en?: string;
+  more_bullets_uk?: string;
   activation_period_days?: number;
   storage_period_days?: number;
   voice_included?: boolean;

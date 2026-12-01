@@ -69,6 +69,10 @@ const normalizeOptions = (value: unknown): AdminProductOptions => {
     special_package: parseBoolean(raw.special_package),
     storage_from_activation: parseBoolean(raw.storage_from_activation),
     addmoments_ads_set: optionalString(raw.addmoments_ads_set),
+    album_count: parseNumber(raw.album_count),
+    collaborator_count: parseNumber(raw.collaborator_count),
+    more_bullets_en: optionalString(raw.more_bullets_en),
+    more_bullets_uk: optionalString(raw.more_bullets_uk),
   };
 };
 

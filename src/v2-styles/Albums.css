@@ -18,6 +18,32 @@
   max-width: 560px;
 }
 
+/* Paketin album siniri doldu (Fatih 1 Aralik 2026). */
+.albums-limit-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #F5F5F4;
+  color: #44403C;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.albums-limit-note i {
+  margin-top: 3px;
+  color: #78716C;
+}
+
+.albums-limit-note a {
+  color: #1A1D21;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .albums-header-actions {
   display: flex;
   align-items: center;

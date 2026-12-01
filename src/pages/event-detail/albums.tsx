@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import EventDetailLayout from '../../v2-partials/EventDetailLayout';
 import AdminPageHeader from '../../v2-components/AdminPageHeader';
 import Button from '../../components/Button';
 import { Event } from '../../types/events';
 import { Album, AlbumListSort, albumCoverUrl, albumGuestUrl, albumQrImageUrl, sortAlbums } from '../../types/albums';
 import { Job, exportZipAvailable } from '../../types/jobs';
-import { adjustAlbumQR, albumMediaCounts, deleteAlbum, ensureAlbumQRs, listAlbums } from '../../client/albums';
+import { adjustAlbumQR, albumLimitText, albumMediaCounts, deleteAlbum, ensureAlbumQRs, listAlbums } from '../../client/albums';
+import { fetchPackageLimits } from '../../client/upgrades';
 import { pgErr } from '../../client/postgrest';
 import { dbWhoAmI } from '../../client/auth';
 import { packUUID } from '../../packages/uuid';
@@ -49,6 +50,8 @@ function EventAlbumsInner({ event }: { event: Event }) {
   const [jobs, setJobs] = useState<JobsByAlbum>({});
   const [exportBusy, setExportBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
+  // Paketin album siniri (Fatih 1 Aralik 2026); null = sinirsiz ya da bilinmiyor (sunucu yine korur).
+  const [albumLimit, setAlbumLimit] = useState<number | null>(null);
   const selfUidRef = useRef<string | null>(null);
   const langCode = t('lang_code');
 
@@ -92,6 +95,13 @@ function EventAlbumsInner({ event }: { event: Event }) {
   }, [event.uid]);
 
   useEffect(() => { fetchJobs(); }, [fetchJobs]);
+
+  useEffect(() => {
+    if (!packedUid) return;
+    let alive = true;
+    fetchPackageLimits(packedUid).then((limits) => { if (alive) setAlbumLimit(limits.albums); });
+    return () => { alive = false; };
+  }, [packedUid]);
 
   const anyJobActive = Object.values(jobs).some(j => j.status === 'queued' || j.status === 'running');
   useEffect(() => {
@@ -183,6 +193,7 @@ function EventAlbumsInner({ event }: { event: Event }) {
   const isHiddenFromGuests = (album: Album) => !album.guest_upload && !album.guest_view;
 
   const sorted = sortAlbums(albums, sort);
+  const albumLimitReached = loaded && albumLimit !== null && albums.length >= albumLimit;
 
   return (
     <>
@@ -219,10 +230,21 @@ function EventAlbumsInner({ event }: { event: Event }) {
             icon="fa-solid fa-plus"
             text={textOr('albums.newAlbum', 'New album', 'Новий альбом')}
             type="button"
+            disabled={albumLimitReached}
             onClick={() => navigate(`/event/${packedUid}/albums/new`)}
           />
         </div>
       </div>
+
+      {albumLimitReached && albumLimit !== null && (
+        <p className="albums-limit-note">
+          <i className="fa-solid fa-circle-info" aria-hidden="true" />
+          <span>
+            {albumLimitText(albumLimit)}{' '}
+            <Link to={`/event/${packedUid}/upgrade`}>{textOr('albums.limit.upgrade', 'Upgrade', 'Покращити')}</Link>
+          </span>
+        </p>
+      )}
 
       {loaded && sorted.length === 0 ? (
         <div className="gallery-empty">

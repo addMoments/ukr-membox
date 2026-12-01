@@ -30,6 +30,16 @@ export function localizedTagText(options?: Readonly<Record<string, any>> | null)
   return typeof options.tagText === 'string' ? options.tagText : '';
 }
 
+// Ne: Paket kartindaki "What else is included?" listesinin (Fatih 1 Aralik 2026) aktif dildeki satirlari.
+// Nasil: options.more_bullets_uk / more_bullets_en, satir basina bir madde; uk bossa Ingilizceye duser.
+// Neden: Liste admin > Urunler'den paket basina duzenleniyor (30-package-limits.sql), ceviri veriyle gelir.
+export function localizedMoreBullets(options?: Readonly<Record<string, any>> | null): string[] {
+  if (!options) return [];
+  const pick = (key: string) => (typeof options[key] === 'string' ? options[key].trim() : '');
+  const raw = (t('lang_code') === 'uk' && pick('more_bullets_uk')) || pick('more_bullets_en');
+  return raw.split('\n').map((line: string) => line.trim()).filter(Boolean);
+}
+
 // Ne: Checkout form etiketlerindeki soru isareti ve "What is your" on ekini temizler.
 // Nasil: Sondaki ? isaretini atar, Ingilizce "what is your" prefix'ini siler; kalan metin
 //        tamamen kucuk harfse kelime baslarini buyutur (Event Date).

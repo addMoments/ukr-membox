@@ -1,3 +1,4 @@
+import { textOr } from '../utils/admin_i18n';
 import { SERV_ROOT } from '../consts';
 import { packUUID } from '../packages/uuid';
 import { Album, AlbumInput, GUEST_ALBUM_COLUMNS, GuestAlbum } from '../types/albums';
@@ -198,3 +199,13 @@ export const guestDownloadAlbumZip = async (albumUid: string, fileName: string, 
   const blob = await res.blob();
   saveBlob(blob, fileName);
 };
+
+// Paketin album siniri (30-package-limits.sql): trigger "ALBUM_LIMIT_REACHED:<sinir>" mesajiyla reddeder.
+export const albumLimitFromError = (err: unknown): number | null => {
+  const match = /ALBUM_LIMIT_REACHED:(\d+)/.exec(err instanceof Error ? err.message : String(err ?? ''));
+  return match ? Number(match[1]) : null;
+};
+
+export const albumLimitText = (limit: number): string => (limit <= 1
+  ? textOr('albums.limit.onlyMain', 'Your package includes only the main album. Upgrade the package to add more albums.', 'Ваш пакет включає лише основний альбом. Щоб додати більше альбомів, покращіть пакет.')
+  : textOr('albums.limit.reached', 'Your package includes up to {{count}} albums, including the main album. Upgrade the package to add more.', 'Ваш пакет включає до {{count}} альбомів разом з основним. Щоб додати більше, покращіть пакет.', { count: limit }));

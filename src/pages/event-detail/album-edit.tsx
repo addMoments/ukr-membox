@@ -8,7 +8,7 @@ import Button from '../../components/Button';
 import ImageCropModal from '../../v2-components/ImageCropModal';
 import { Event } from '../../types/events';
 import { Album, AlbumInput, AlbumPrivacy, albumCoverUrl } from '../../types/albums';
-import { adjustAlbumQR, createAlbum, getAlbum, updateAlbum } from '../../client/albums';
+import { adjustAlbumQR, albumLimitFromError, albumLimitText, createAlbum, getAlbum, updateAlbum } from '../../client/albums';
 import { uploadAlbumCover } from '../../client/uploads';
 import { unpackUUID } from '../../packages/uuid';
 import { parse_submit_event } from '../../utils/form_event_parse';
@@ -213,7 +213,10 @@ function EventAlbumEditInner({ event }: { event: Event }) {
       window.setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
       console.error('[album-edit] save failed', err);
-      setError((err as Error)?.message || textOr('albums.form.saveFailed', 'Could not save the album', 'Не вдалося зберегти альбом'));
+      const albumLimit = albumLimitFromError(err);
+      setError(albumLimit !== null
+        ? albumLimitText(albumLimit)
+        : (err as Error)?.message || textOr('albums.form.saveFailed', 'Could not save the album', 'Не вдалося зберегти альбом'));
     } finally {
       setSaving(false);
     }

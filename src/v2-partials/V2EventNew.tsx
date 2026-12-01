@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import '../v2-styles/EventNew.css';
 import { t } from '../packages/i18n';
 import { textOr } from '../utils/admin_i18n';
@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { cartState, findProduct, getCartQty, getQtyRule, getQtyRuleHint, initCartState, setCartQty } from '../client/cart';
 import { useSnapshot } from 'valtio';
 import ProductIcon from '../v2-components/ProductIcon';
-import { localizedTagText } from '../utils/product_i18n';
+import { localizedMoreBullets, localizedTagText } from '../utils/product_i18n';
 import V2SignInForm from './V2SignInForm';
 import { signInEmail } from '../client/auth';
 import { resolvePostSignInRedirect } from '../client/admin';
@@ -223,6 +223,7 @@ function V2EventNew({ showSignInSection = false, onLoadingComplete, variant = 's
             displayName={resolveDisplayTexts(pkg).name}
             displayDescription={resolveDisplayTexts(pkg).description}
             displayBullets={resolveDisplayBullets(pkg)}
+            moreBullets={localizedMoreBullets(pkg.options)}
             price={pkg.price}
             tagText={localizedTagText(pkg.options)}
             isSelected={cartQty > 0}
@@ -466,6 +467,8 @@ interface PackageCardProps {
   displayName?: string;
   displayDescription?: string;
   displayBullets?: string[];
+  // "What else is included?" (Fatih 1 Aralik 2026): kartta kapali baslayan ikinci liste.
+  moreBullets?: string[];
   price: number;
   tagText?: string;
   isSelected: boolean;
@@ -473,11 +476,13 @@ interface PackageCardProps {
 }
 
 // Free paketten yukseltme sayfasi (pages/event-detail/upgrade.tsx, musteri 18 Kasim) ayni karti kullanir.
-export function PackageCard({ id, displayName, displayDescription, displayBullets, price, tagText, isSelected, onSelect }: PackageCardProps) {
+export function PackageCard({ id, displayName, displayDescription, displayBullets, moreBullets = [], price, tagText, isSelected, onSelect }: PackageCardProps) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const cardClass = `event-new-package-card ${tagText ? 'recommended' : ''} ${isSelected ? 'selected' : ''}`;
   const resolvedName = displayName || id;
   const resolvedDescription = displayDescription || '';
   const resolvedFeatures = Array.isArray(displayBullets) ? displayBullets : [];
+  const moreId = `package-more-${id}`;
 
   return (
     <div className={cardClass} onClick={onSelect}>
@@ -500,16 +505,47 @@ export function PackageCard({ id, displayName, displayDescription, displayBullet
         </div>
         <p className="event-new-package-description">{resolvedDescription}</p>
       </div>
-      {resolvedFeatures.length > 0 && (
-        <ul className="event-new-package-features">
-          {resolvedFeatures.map((feature, index) => (
-            <li key={index} className="event-new-package-feature">
-              <i className="fa-solid fa-check event-new-package-feature-icon"></i>
-              {feature}
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* Govde kalan yuksekligi doldurur, alt cizgi ve secim satiri kartin dibinde kalir. Liste kapaliyken
+          yalniz link gorunur; tiklama karti secmez. */}
+      <div className="event-new-package-body">
+        {resolvedFeatures.length > 0 && (
+          <ul className="event-new-package-features">
+            {resolvedFeatures.map((feature, index) => (
+              <li key={index} className="event-new-package-feature">
+                <i className="fa-solid fa-check event-new-package-feature-icon"></i>
+                {feature}
+              </li>
+            ))}
+          </ul>
+        )}
+        {moreBullets.length > 0 && (
+          <div className="event-new-package-more">
+            <button
+              type="button"
+              className="event-new-package-more-toggle"
+              aria-expanded={moreOpen}
+              aria-controls={moreId}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMoreOpen((open) => !open);
+              }}
+            >
+              <i className={`fa-solid ${moreOpen ? 'fa-minus' : 'fa-angles-down'}`} aria-hidden="true" />
+              {textOr('paywall.moreIncluded', 'What else is included?', 'Що ще входить?')}
+            </button>
+            {moreOpen && (
+              <ul id={moreId} className="event-new-package-more-list">
+                {moreBullets.map((item, index) => (
+                  <li key={index}>
+                    <i className="fa-solid fa-check" aria-hidden="true" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
       <div className="event-new-package-footer">
         <span className="event-new-package-select-label">{t('paywall.selectPackage')}</span>
         <input

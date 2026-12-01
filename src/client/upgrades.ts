@@ -108,3 +108,26 @@ export const upgradeErrorCode = (err: unknown): string | null => {
   if (!err.body || typeof err.body !== 'object') return null;
   return typeof err.body.code === 'string' ? err.body.code : null;
 };
+
+// Ne: Etkinligin gecerli paketindeki album ve collaborator siniri (Fatih 1 Aralik 2026, 30-package-limits.sql).
+// Nasil: /upgrades cevabindaki current_package.options; -1 ya da yok = sinirsiz (null). Istek basarisizsa da null:
+//        asil kontrol sunucuda (album trigger'i, collab.go), buradaki yalniz dugmeyi onceden kapatir.
+export interface PackageLimits {
+  albums: number | null;
+  collaborators: number | null;
+}
+
+const limitValue = (value: unknown): number | null => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+export const fetchPackageLimits = async (packedUid: string): Promise<PackageLimits> => {
+  try {
+    const res = await fetchUpgradeOptions(packedUid);
+    const options = res?.current_package?.options || {};
+    return { albums: limitValue(options.album_count), collaborators: limitValue(options.collaborator_count) };
+  } catch {
+    return { albums: null, collaborators: null };
+  }
+};

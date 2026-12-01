@@ -16,7 +16,7 @@ import {
 import { Product } from '../../types/products';
 import { t } from '../../packages/i18n';
 import { textOr } from '../../utils/admin_i18n';
-import { localizedTagText } from '../../utils/product_i18n';
+import { localizedMoreBullets, localizedTagText } from '../../utils/product_i18n';
 import { formatUah } from '../../utils/money';
 import '../../v2-styles/EventNew.css';
 import '../../v2-styles/FreeUpgrade.css';
@@ -297,6 +297,7 @@ function EventUpgrade() {
               displayName={displayName(product)}
               displayDescription={displayDescription(product)}
               displayBullets={displayBullets(product)}
+              moreBullets={localizedMoreBullets(product.options)}
               price={Number(option.price)}
               tagText={localizedTagText(product.options)}
               isSelected={option.id === selected}

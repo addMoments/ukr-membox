@@ -604,3 +604,17 @@
     font-size: 16px;
   }
 }
+
+/* Davet hatasi ve paket siniri (Fatih 1 Aralik 2026). */
+.collab-invite-error {
+  margin: 12px 0 0;
+  color: #B91C1C;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.collab-limit-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}

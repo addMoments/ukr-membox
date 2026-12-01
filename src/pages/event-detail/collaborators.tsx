@@ -1,9 +1,11 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import EventDetailLayout from '../../v2-partials/EventDetailLayout';
 import AdminPageHeader from '../../v2-components/AdminPageHeader';
 import '../../v2-styles/Collaborators.css';
 import { parse_submit_event } from '../../utils/form_event_parse';
-import { fetch } from '../../client/core';
+import { fetch, FetchHttpError } from '../../client/core';
+import { fetchPackageLimits } from '../../client/upgrades';
+import { textOr } from '../../utils/admin_i18n';
 import { SERV_ROOT } from '../../consts';
 import { useCallback, useEffect, useState } from 'react';
 import { pgREST } from '../../client/postgrest';
@@ -33,10 +35,27 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [selfUid, setSelfUid] = useState<string | null>(null);
   const [showInviteToast, setShowInviteToast] = useState(false);
+  // Paketin collaborator siniri (Fatih 1 Aralik 2026: Mini 0, Classic 3); null = sinirsiz ya da bilinmiyor.
+  const [collabLimit, setCollabLimit] = useState<number | null>(null);
+  const [inviteError, setInviteError] = useState('');
 
   useEffect(() => {
     dbWhoAmI().then(setSelfUid).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!packedUid) return;
+    let alive = true;
+    fetchPackageLimits(packedUid).then((limits) => { if (alive) setCollabLimit(limits.collaborators); });
+    return () => { alive = false; };
+  }, [packedUid]);
+
+  // Sahip disindaki kabul edilmis yoneticiler; bekleyen davetler sayilmaz (sunucu kabulde de kontrol eder).
+  const usedCollaborators = Math.max((event.admins?.length || 0) - 1, 0);
+  const collabLimitReached = collabLimit !== null && usedCollaborators >= collabLimit;
+  const collabLimitText = (limit: number) => (limit <= 0
+    ? textOr('collaborators.limit.none', 'Your package does not include collaborators. Upgrade the package to invite them.', 'Ваш пакет не включає співорганізаторів. Щоб запросити їх, покращіть пакет.')
+    : textOr('collaborators.limit.reached', 'Your package includes up to {{count}} collaborators. Upgrade the package to invite more.', 'Ваш пакет включає до {{count}} співорганізаторів. Щоб запросити більше, покращіть пакет.', { count: limit }));
 
   useEffect(() => {
     if (!showInviteToast) return;
@@ -85,15 +104,27 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
     e.preventDefault();
     const data = parse_submit_event(e);
     setShowInviteToast(false);
-    window.setTimeout(() => setShowInviteToast(true), 0);
+    setInviteError('');
 
-    const res = await fetch(`${SERV_ROOT}/auth/collaborator/${packedUid}`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-
-    const resdata = await res.json();
-    const tkn = resdata.token;
+    // "Gonderildi" penceresi yalniz sunucu kabul ederse acilir; eskiden istekten once aciliyordu.
+    let tkn = '';
+    try {
+      const res = await fetch(`${SERV_ROOT}/auth/collaborator/${packedUid}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      const resdata = await res.json();
+      tkn = resdata.token;
+    } catch (err) {
+      if (err instanceof FetchHttpError && err.body && typeof err.body === 'object' && err.body.code === 'COLLABORATOR_LIMIT_REACHED') {
+        if (collabLimit === null) setCollabLimit(Math.max(usedCollaborators, 0));
+        setInviteError(collabLimitText(collabLimit ?? usedCollaborators));
+      } else {
+        setInviteError(err instanceof Error && err.message ? err.message : textOr('collaborators.inviteFailed', 'Could not send the invitation. Please try again.', 'Не вдалося надіслати запрошення. Спробуйте ще раз.'));
+      }
+      return;
+    }
+    setShowInviteToast(true);
 
     // Davet bu route'taki etkinlik içindir; pending kayıt da aynı packedUid anahtarına yazılır.
     const pendKey = pendingCollabStorageKey(packedUid);
@@ -152,6 +183,15 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
           <h2 className="collab-invite-title">{t('collaborators.inviteTitle')}</h2>
         </div>
 
+        {collabLimitReached && collabLimit !== null ? (
+          <p className="collab-invite-note">
+            <i className="fa-solid fa-circle-info" />
+            <span>
+              {collabLimitText(collabLimit)}{' '}
+              <Link to={`/event/${packedUid}/upgrade`} className="collab-limit-link">{textOr('collaborators.limit.upgrade', 'Upgrade', 'Покращити')}</Link>
+            </span>
+          </p>
+        ) : (<>
         <form className="collab-invite-form" onSubmit={handleInvite}>
           <div className="collab-form-group">
             <label className="collab-form-label" htmlFor="invite-email">{t('collaborators.emailLabel')}</label>
@@ -171,10 +211,13 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
           </div>
         </form>
 
+        {inviteError && <p className="collab-invite-error" role="alert">{inviteError}</p>}
+
         <p className="collab-invite-note">
           <i className="fa-solid fa-circle-info" />
           {t('collaborators.inviteNote')}
         </p>
+        </>)}
       </div>}
 
       {showInviteToast && (
