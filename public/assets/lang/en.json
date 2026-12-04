@@ -630,7 +630,7 @@
             "preparing": "Preparing the file…",
             "tapAgain": "Ready. Tap “Save to Photos” again.",
             "filesApp": "Saved to the Files app, in Downloads.",
-            "zipIos": "On iPhone, saved photos and ZIP files go to the Files app, in Downloads."
+            "zipIos": "On iPhone, photos are saved to Photos and appear at the top. Videos and ZIP files go to the Files app, in Downloads."
         },
         "upload": {
             "inQueue": "In queue",
