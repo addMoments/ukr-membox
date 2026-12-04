@@ -19,6 +19,17 @@ const BLOCKED_TIMEOUT_MS = 5000;
 //        olarak yedege gecilirse IndexedDB'de duran mevcut token gorunmez olur ve
 //        kullanici oturumu kapanmis gibi davranir.
 let fallbackActive = false;
+
+// Ne: Bu sayfada yazilan ya da okunan her anahtarin bellekteki kopyasi.
+// Nasil: set_key/get_key basarisinda guncellenir, rm_key siler. get_key depodan okuyamazsa
+//        (istek hatasi ya da "bulunamadi") ve bellekte deger varsa onu doner.
+// Neden: Misafir sayfasi ilk ziyarette token'i yazip hemen 5 paralel istek atiyor; her istek
+//        token'i IndexedDB'den yeniden okuyor. Telegram gibi uygulama ici tarayicilarda bu
+//        okumalardan biri ara sira basarisiz oluyor, o istek Authorization basligi olmadan gidip
+//        401 aliyor ve sayfa "Etkinlik yuklenemedi" ekranina dusuyordu (3 Aralik 2026, proxy
+//        logu: 5 istek token'li, /participants token'siz). Ayni sayfada az once yazdigimiz
+//        degeri depo bir kez aksadi diye kaybetmemek icin.
+const memoryMirror = new Map<string, any>();
 let useLocalStorage: boolean | null = null;
 const memoryStore = new Map<string, string>();
 
@@ -221,6 +232,7 @@ const getStore = async (mode: IDBTransactionMode): Promise<IDBObjectStore> => {
 // Function to set a key-value pair in IndexedDB
 const set_key = async (key = '', value: any): Promise<void> => {
   const fullKey = LSPREFIX + key;
+  memoryMirror.set(fullKey, value);
   if (fallbackActive) { fbSet(fullKey, value); return; }
 
   let store: IDBObjectStore;
@@ -241,8 +253,7 @@ const set_key = async (key = '', value: any): Promise<void> => {
 };
 
 // Function to get a value by key from IndexedDB
-const get_key = async (key = ''): Promise<any> => {
-  const fullKey = LSPREFIX + key;
+const readKey = async (fullKey: string, key: string): Promise<any> => {
   if (fallbackActive) { return fbReadOrThrow(fullKey, key); }
 
   let store: IDBObjectStore;
@@ -267,9 +278,22 @@ const get_key = async (key = ''): Promise<any> => {
   });
 };
 
+const get_key = async (key = ''): Promise<any> => {
+  const fullKey = LSPREFIX + key;
+  try {
+    const value = await readKey(fullKey, key);
+    memoryMirror.set(fullKey, value);
+    return value;
+  } catch (err) {
+    if (memoryMirror.has(fullKey)) { return memoryMirror.get(fullKey); }
+    throw err;
+  }
+};
+
 // Function to remove a key from IndexedDB
 const rm_key = async (key = '') => {
   const fullKey = LSPREFIX + key;
+  memoryMirror.delete(fullKey);
   if (fallbackActive) { fbRemove(fullKey); return; }
 
   let store: IDBObjectStore;

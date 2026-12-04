@@ -158,10 +158,13 @@ export const fetch = async (url: string, options: RequestInit = {}, config: { bl
     // Store new auth token if returned
     const newToken = res.headers.get("X-Auth-Token");
     if (newToken) {
+        // Depoya yazma basarisiz olsa bile token persistence'in bellek kopyasinda kalir; ayni
+        // sayfadaki istekler onu kullanir. Yazma hatasi yanit basarili oldugu halde istegi
+        // (ornegin misafir whoami'sini) hataya cevirip sayfayi dusurmemeli.
         if (url.includes("signin") || url.includes("signup")) {
-            await set_key("tkn", newToken);
+            await set_key("tkn", newToken).catch((err) => console.warn('[auth] token kaydedilemedi', err));
         } else {
-            await setAuthToken(newToken);
+            await setAuthToken(newToken).catch((err) => console.warn('[auth] token kaydedilemedi', err));
         }
         // Reset the key cache so the next request re-reads the stored token
         keyinitPromise = null;
