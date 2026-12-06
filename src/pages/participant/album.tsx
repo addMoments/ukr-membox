@@ -21,7 +21,7 @@ import { defaultGuestTheme } from '../../types/guestTheme';
 import { fonts } from '../../types/fonts';
 import { applyGuestFont } from '../../utils/applyGuestFont';
 import { saveUrl } from '../../utils/download';
-import { canShareFileList, fetchFilesForShare, isAndroid, isAppleMobile, isPhotoFile, isReadyToSave, prefetchForSave, saveMedia, savesToPhotos, SHARE_BATCH_MAX_BYTES } from '../../utils/saveMedia';
+import { canShareFileList, fetchFilesForShare, isAndroid, isAppleMobile, isReadyToSave, prefetchForSave, saveMedia, savesToPhotos, SHARE_BATCH_MAX_BYTES } from '../../utils/saveMedia';
 import { t } from '../../packages/i18n';
 import { textOr } from '../../utils/admin_i18n';
 import { isEventClosedError, isPackageLimitExceededError } from '../../utils/guestInitError';
@@ -272,7 +272,7 @@ function ParticipantAlbum() {
   const saveOne = async (upload: AlbumUpload) => {
     const url = S3_ROOT + upload.value;
     const filename = upload.value.split('/').pop() || 'download';
-    if (savesToPhotos() && isPhotoFile(filename) && !isReadyToSave(url)) {
+    if (savesToPhotos() && !isReadyToSave(url)) {
       showSaveNote(textOr('guest.save.preparing', 'Preparing the file…', 'Готуємо файл…'), 30000);
     }
     try {
@@ -287,7 +287,7 @@ function ParticipantAlbum() {
     } catch {
       showSaveNote(null);
       // Paylasim yolu olmadiysa indirmeye, indirme de olmadiysa dosyayi yeni sekmede acmaya dus.
-      if (savesToPhotos() && isPhotoFile(filename)) saveUrl(url, filename).catch(() => window.open(url, '_blank'));
+      if (savesToPhotos()) saveUrl(url, filename).catch(() => window.open(url, '_blank'));
       else window.open(url, '_blank');
     }
   };
@@ -368,8 +368,7 @@ function ParticipantAlbum() {
     const list = items.map(u => ({ url: S3_ROOT + u.value, filename: u.value.split('/').pop() || 'file' }));
     const totalBytes = items.reduce((sum, u) => sum + (u.size_bytes || 0), 0);
 
-    // Secimde video varsa (tarihi yenilenmiyor) hepsi zip olarak Dosyalar'a iner.
-    if (selectionToPhotos() && totalBytes <= SHARE_BATCH_MAX_BYTES) {
+    if (savesToPhotos() && totalBytes <= SHARE_BATCH_MAX_BYTES) {
       // iOS paylasim menusunu ancak dokunustan hemen sonra acar: once hazirla, sonra ikinci dokunus.
       setBatch({ phase: 'working', kind: 'prepare', done: 0, total: list.length });
       try {
@@ -408,9 +407,6 @@ function ParticipantAlbum() {
     await zipSelection(items, false);
   };
 
-  const selectionToPhotos = () =>
-    savesToPhotos() && Array.from(selection.values()).every(u => isPhotoFile(u.value));
-
   const selectionButtonText = () => {
     if (batch?.phase === 'working') {
       if (batch.kind === 'zip') return textOr('guest.select.preparingZip', 'Preparing ZIP…', 'Готуємо ZIP…');
@@ -418,8 +414,7 @@ function ParticipantAlbum() {
       return textOr('guest.select.preparing', 'Preparing {{done}} of {{total}}…', 'Готуємо {{done}} з {{total}}…', { done: batch.done, total: batch.total });
     }
     if (batch?.phase === 'ready') return textOr('guest.select.readyToPhotos', 'Save {{count}} to Photos', 'Зберегти {{count}} у Фото', { count: batch.files.length });
-    if (selectionToPhotos()) return textOr('guest.save.toPhotos', 'Save to Photos', 'Зберегти у Фото');
-    if (isAppleMobile()) return textOr('guest.select.saveZip', 'Save as ZIP', 'Зберегти ZIP');
+    if (savesToPhotos()) return textOr('guest.save.toPhotos', 'Save to Photos', 'Зберегти у Фото');
     if (isAndroid()) return textOr('guest.select.saveDevice', 'Save to device', 'Зберегти на пристрій');
     return textOr('guest.select.saveZip', 'Save as ZIP', 'Зберегти ZIP');
   };
@@ -456,9 +451,6 @@ function ParticipantAlbum() {
         label: toPhotos
           ? textOr('guest.save.toPhotos', 'Save to Photos', 'Зберегти у Фото')
           : textOr('guest.save.save', 'Save', 'Зберегти'),
-        // iPhone'da video Fotograflar'a degil Dosyalar'a iner (tarihi yenilenmiyor).
-        videoIcon: toPhotos ? 'fa-solid fa-download' : undefined,
-        videoLabel: toPhotos ? textOr('guest.save.save', 'Save', 'Зберегти') : undefined,
         onClick: (id) => { const u = uploads.find(x => x.uid === id); if (u) saveOne(u); },
       },
     ];
@@ -608,7 +600,7 @@ function ParticipantAlbum() {
               {textOr('guest.select.cancel', 'Cancel', 'Скасувати')}
             </button>
             <button type="button" className={`guest-album-btn primary${batch?.phase === 'ready' ? ' is-ready' : ''}`} onClick={saveSelection} disabled={selection.size === 0 || batch?.phase === 'working'}>
-              <i className={`fa-solid ${batch?.phase === 'working' ? 'fa-spinner fa-spin' : selectionToPhotos() ? 'fa-arrow-up-from-bracket' : 'fa-download'}`} />
+              <i className={`fa-solid ${batch?.phase === 'working' ? 'fa-spinner fa-spin' : savesToPhotos() ? 'fa-arrow-up-from-bracket' : 'fa-download'}`} />
               {selectionButtonText()}
             </button>
           </div>
@@ -676,9 +668,9 @@ function ParticipantAlbum() {
               {album.guest_upload && (
                 <p className="guest-album-upload-limit">{textOr('guest.upload.maxPerUpload', 'You can upload up to {{max}} files at a time.', 'За один раз ви можете завантажити до {{max}} файлів.', { max: MAX_FILES_PER_UPLOAD })}</p>
               )}
-              {/* AM-16 / Fatih 4 Aralik: iPhone'da fotograf Fotograflar'a (tarihi yenilenmis, en ustte), video ve ZIP Dosyalar > Indirilenler'e. */}
+              {/* AM-16 / Fatih 1 Aralik: iPhone'da kaydedilen her sey (tek fotograf da, ZIP de) Dosyalar > Indirilenler'e gider. */}
               {canDownloadAll && isAppleMobile() && (
-                <p className="guest-album-zip-note">{textOr('guest.save.zipIos', 'On iPhone, photos are saved to Photos and appear at the top. Videos and ZIP files go to the Files app, in Downloads.', 'На iPhone фото зберігаються у «Фото» і з’являються першими. Відео та ZIP-архіви потрапляють у застосунок «Файли», у папку «Завантаження».')}</p>
+                <p className="guest-album-zip-note">{textOr('guest.save.zipIos', 'On iPhone, saved photos and ZIP files go to the Files app, in Downloads.', 'На iPhone збережені фото та ZIP-архіви потрапляють у застосунок «Файли», у папку «Завантаження».')}</p>
               )}
               {downloadError && <p className="guest-album-lock-error">{downloadError}</p>}
               {!galleryVisible && (
@@ -760,7 +752,7 @@ function ParticipantAlbum() {
                     selected={selection.has(upload.uid)}
                     onSelectToggle={() => toggleSelect(upload)}
                     actions={[
-                      { variant: 'icontext', text: '', icon: savesToPhotos() && isPhotoFile(upload.value) ? 'fa-solid fa-arrow-up-from-bracket' : 'fa-solid fa-download', title: savesToPhotos() && isPhotoFile(upload.value) ? textOr('guest.save.toPhotos', 'Save to Photos', 'Зберегти у Фото') : textOr('guest.album.download', 'Download', 'Зберегти'), onClick: () => saveOne(upload) },
+                      { variant: 'icontext', text: '', icon: savesToPhotos() ? 'fa-solid fa-arrow-up-from-bracket' : 'fa-solid fa-download', title: savesToPhotos() ? textOr('guest.save.toPhotos', 'Save to Photos', 'Зберегти у Фото') : textOr('guest.album.download', 'Download', 'Зберегти'), onClick: () => saveOne(upload) },
                     ]}
                   />
                 ))

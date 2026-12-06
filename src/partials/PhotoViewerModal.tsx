@@ -15,9 +15,6 @@ type PhotoAction = {
   icon: string;
   // Verilirse dugme simge + metin olarak cizilir (misafir albumu: "Зберегти у Фото", AM-16).
   label?: string;
-  // Video acikken farkli simge/metin (iPhone: fotograf Fotograflar'a, video Dosyalar'a gider).
-  videoIcon?: string;
-  videoLabel?: string;
   onClick: (id: string) => void;
 };
 
@@ -104,22 +101,18 @@ function PhotoViewerModal() {
             </div>
 
             <div className="photo-viewer-actions">
-              {snap.actions.map((action, idx) => {
-                const label = (currentItem.isVideo && action.videoLabel) || action.label;
-                const icon = (currentItem.isVideo && action.videoIcon) || action.icon;
-                return (
+              {snap.actions.map((action, idx) => (
                 <button 
                   key={idx} 
-                  className={`photo-viewer-action-btn${label ? ' labeled' : ''}`}
+                  className={`photo-viewer-action-btn${action.label ? ' labeled' : ''}`}
                   onClick={() => handleActionClick(action as PhotoAction)}
-                  aria-label={label}
-                  title={label}
+                  aria-label={action.label}
+                  title={action.label}
                 >
-                  <i className={icon} />
-                  {label && <span>{label}</span>}
+                  <i className={action.icon} />
+                  {action.label && <span>{action.label}</span>}
                 </button>
-                );
-              })}
+              ))}
             </div>
           </div>
 
