@@ -38,6 +38,16 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
   // Paketin collaborator siniri (Fatih 1 Aralik 2026: Mini 0, Classic 3); null = sinirsiz ya da bilinmiyor.
   const [collabLimit, setCollabLimit] = useState<number | null>(null);
   const [inviteError, setInviteError] = useState('');
+  // Fatih 7 Aralik "Delete Collaborators: it is not existing": silme butonu masaustunde yalniz hover'da
+  // gorunuyordu. Artik hep gorunur, satir icinde onay ister; silinenler sayfa yenilenmeden sayactan duser.
+  const [admins, setAdmins] = useState<string[]>(event.admins || []);
+  const [confirmRemoveUid, setConfirmRemoveUid] = useState<string | null>(null);
+  const [removingUid, setRemovingUid] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<{ uid: string; text: string } | null>(null);
+
+  useEffect(() => {
+    setAdmins(event.admins || []);
+  }, [event.admins]);
 
   useEffect(() => {
     dbWhoAmI().then(setSelfUid).catch(() => {});
@@ -51,7 +61,7 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
   }, [packedUid]);
 
   // Sahip disindaki kabul edilmis yoneticiler; bekleyen davetler sayilmaz (sunucu kabulde de kontrol eder).
-  const usedCollaborators = Math.max((event.admins?.length || 0) - 1, 0);
+  const usedCollaborators = Math.max(admins.length - 1, 0);
   const collabLimitReached = collabLimit !== null && usedCollaborators >= collabLimit;
   const collabLimitText = (limit: number) => (limit <= 0
     ? textOr('collaborators.limit.none', 'Your package does not include collaborators. Upgrade the package to invite them.', 'Ваш пакет не включає співорганізаторів. Щоб запросити їх, покращіть пакет.')
@@ -133,16 +143,34 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
     await set_key(pendKey, pendMails);
 
     if (tkn) {
-      await update(event.admins || []);
+      await update(admins);
     }
+  };
 
-    console.log({ tkn });
+  /** Kabul edilmis bir collaborator'i etkinlikten cikarir (sunucu: DELETE /auth/collaborator/{event}/{user}). */
+  const handleRemove = async (collabUid: string) => {
+    setRemovingUid(collabUid);
+    setRemoveError(null);
+    try {
+      await fetch(`${SERV_ROOT}/auth/collaborator/${packedUid}/${packUUID(collabUid)}`, {
+        method: 'DELETE',
+      });
+      setConfirmRemoveUid(null);
+      setAdmins((prev) => prev.filter((uid) => uid !== collabUid));
+    } catch {
+      setRemoveError({
+        uid: collabUid,
+        text: textOr('collaborators.removeFailed', 'Could not remove the collaborator. Please try again.', 'Не вдалося видалити співорганізатора. Спробуйте ще раз.'),
+      });
+    } finally {
+      setRemovingUid(null);
+    }
   };
 
   // admins veya başka bir etkinliğe geçiş (packedUid) değişince listeyi bu etkinliğin pending anahtarıyla yenile.
   useEffect(() => {
-    update(event.admins || []);
-  }, [event.admins, update]);
+    update(admins);
+  }, [admins, update]);
 
   const isPrimary = selfUid === event.admins[0];
   const isUk = (window.currLng || '').toLowerCase() === 'uk';
@@ -294,32 +322,51 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
                         const pendMails = await get_key(pendKey).catch(() => []);
                         const updated = pendMails.filter((m: string) => m !== collab.mail);
                         await set_key(pendKey, updated);
-                        await update(event.admins || []);
+                        await update(admins);
                       }}
                     >
                       <i className="fa-solid fa-xmark" />
                     </button>
                   </div>
+                ) : isPrimary && confirmRemoveUid === collab.uid ? (
+                  <div className="collab-remove-confirm">
+                    <span className="collab-remove-question">
+                      {textOr('collaborators.removeConfirm', 'Remove from the event?', 'Видалити із заходу?')}
+                    </span>
+                    <button
+                      type="button"
+                      className="collab-remove-yes"
+                      disabled={removingUid === collab.uid}
+                      onClick={() => handleRemove(collab.uid)}
+                    >
+                      {textOr('collaborators.removeYes', 'Remove', 'Видалити')}
+                    </button>
+                    <button
+                      type="button"
+                      className="collab-remove-no"
+                      disabled={removingUid === collab.uid}
+                      onClick={() => { setConfirmRemoveUid(null); setRemoveError(null); }}
+                    >
+                      {textOr('collaborators.removeCancel', 'Cancel', 'Скасувати')}
+                    </button>
+                  </div>
                 ) : isPrimary ? (
                   <div className="collab-actions">
                     <button
+                      type="button"
                       className="collab-action-btn delete"
-                      onClick={async () => {
-                        try {
-                          await fetch(`${SERV_ROOT}/auth/collaborator/${packedUid}/${packUUID(collab.uid)}`, {
-                            method: 'DELETE',
-                          });
-                          await update(event.admins.filter(uid => uid !== collab.uid));
-                        } catch {
-                          alert('Could not remove collaborator.');
-                        }
-                      }}
+                      aria-label={textOr('collaborators.remove', 'Remove collaborator', 'Видалити співорганізатора')}
+                      title={textOr('collaborators.remove', 'Remove collaborator', 'Видалити співорганізатора')}
+                      onClick={() => { setConfirmRemoveUid(collab.uid); setRemoveError(null); }}
                     >
                       <i className="fa-solid fa-trash" />
                     </button>
                   </div>
                 ) : null}
               </div>
+              {removeError && removeError.uid === collab.uid && (
+                <p className="collab-remove-error" role="alert">{removeError.text}</p>
+              )}
             </div>
           ))}
         </div>

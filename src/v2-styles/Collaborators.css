@@ -403,13 +403,77 @@
   transition: opacity 0.2s;
 }
 
-@media (min-width: 768px) {
-  .collab-actions {
-    opacity: 0;
+/* Silme butonu masaustunde de hep gorunur (Fatih 7 Aralik: hover'da cikan buton "yok" saniliyordu). */
+
+/* Silme onayi satir icinde (Fatih 7 Aralik). */
+.collab-remove-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.collab-remove-question {
+  font-size: 14px;
+  font-weight: 600;
+  color: #292524;
+}
+
+@media (max-width: 767px) {
+  .collab-remove-question {
+    flex-basis: 100%;
   }
-  
-  .collab-member-row:hover .collab-actions {
-    opacity: 1;
+}
+
+.collab-remove-yes,
+.collab-remove-no {
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 9999px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.collab-remove-yes {
+  background: #EF4444;
+  color: white;
+  border: 1px solid #EF4444;
+}
+
+.collab-remove-yes:hover {
+  background: #DC2626;
+  border-color: #DC2626;
+}
+
+.collab-remove-no {
+  background: white;
+  color: #44403c;
+  border: 1px solid #e7e5e4;
+}
+
+.collab-remove-no:hover {
+  border-color: #d6d3d1;
+}
+
+.collab-remove-yes:disabled,
+.collab-remove-no:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.collab-remove-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #B91C1C;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  .collab-member-row {
+    flex-wrap: wrap;
   }
 }
 

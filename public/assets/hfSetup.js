@@ -233,6 +233,7 @@
     };
 
     const MY_EVENT_CLASS = 'hdr-my-event-btn';
+    let myEventGen = 0;
 
     /** When the membox SPA is already mounted (#root), avoid full page loads for in-app paths.
      *  WordPress often serves the SPA shell only for some URLs (e.g. /events); /admin/* may 404 on hard refresh/navigation. */
@@ -261,12 +262,20 @@
         });
       }
 
-      // Remove existing My Event / Admin buttons before re-inserting
-      document.querySelectorAll('.' + MY_EVENT_CLASS).forEach(el => el.remove());
+      // Acilis + routechange cagrilari ust uste binebilir (iki await arasinda); eskiden ikisi de
+      // silip ikisi de ekliyordu -> cift "My Event" (Fatih 7 Aralik). Yalniz en son cagri ekler,
+      // silme de ekleme ile ayni anda, await'lerden sonra yapilir.
+      const gen = ++myEventGen;
+      const removeMyEventBtns = ()=>{
+        document.querySelectorAll('.' + MY_EVENT_CLASS).forEach(el => el.remove());
+      };
+      if (!isLoggedIn) removeMyEventBtns();
 
       if (isLoggedIn) {
         const isAdmin = await checkIsAdmin(token);
         const targetHref = isAdmin ? '/admin/orders' : await getMyEventUrl(token);
+        if (gen !== myEventGen) return;
+        removeMyEventBtns();
         if (!targetHref) return;
         const targetText = isAdmin ? (t('admin') || 'Admin') : (t('my_event') || 'My Event');
 
