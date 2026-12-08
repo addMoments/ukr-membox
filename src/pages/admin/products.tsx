@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  createCustomPackage,
+  createCustomPackageLink,
   getAddonUploadUrl,
   getAdminProducts,
+  getCustomPackageLinks,
+  revokeCustomPackageLink,
   setAddonEnabled,
   setAddonImageField,
   updateAdminProduct,
   uploadFileToS3,
   validateAddonImageFile,
 } from '../../client/admin-products';
-import { AdminProduct, UpdateAdminProductPayload } from '../../types/admin-products';
+import { AdminProduct, CustomPackageLink, UpdateAdminProductPayload } from '../../types/admin-products';
 import type { AddonImageField } from '../../client/admin-products';
 import {
   getAdminAddmomentsAds,
@@ -38,6 +42,9 @@ const isUpgrade = (product: AdminProduct) => Boolean(product.options.upgrade_kin
 
 // Ozel paketler (Excel madde 6): Mini/Classic/Premium'dan ayri bolum; admin acip kapatir, saklama toplam sure.
 const isSpecialPackage = (product: AdminProduct) => product.options.special_package === true;
+
+// Musteriye ozel paket (Fatih 7 Aralik 2026): bir paketin kopyasi, satista yok; tek kullanimlik linki ilk acan alir.
+const isCustomPackage = (product: AdminProduct) => product.options.custom_package === true;
 
 // AddMoments reklami paket grubuna gore (musteri 28 Ekim: "Ads for School / Hero / Mini"); grup urunun
 // options.addmoments_ads_set'inde. Form etkinlik reklam formuyla ayni. Grup basina tek nesne: form api
@@ -72,11 +79,25 @@ function AdminProducts() {
   const [enabledTogglingByUid, setEnabledTogglingByUid] = useState<Record<string, boolean>>({});
   const [enabledResultByUid, setEnabledResultByUid] = useState<Record<string, { ok: boolean; message: string }>>({});
   const [adsSet, setAdsSet] = useState('');
+  const [customLinks, setCustomLinks] = useState<Record<string, CustomPackageLink[]>>({});
+  const [customBase, setCustomBase] = useState('');
+  const [customName, setCustomName] = useState('');
+  const [customNote, setCustomNote] = useState('');
+  const [customCreating, setCustomCreating] = useState(false);
+  const [customCreateResult, setCustomCreateResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [newCustomUid, setNewCustomUid] = useState('');
+  const [linkBusyByUid, setLinkBusyByUid] = useState<Record<string, boolean>>({});
+  const [linkResultByUid, setLinkResultByUid] = useState<Record<string, { ok: boolean; message: string }>>({});
+  const [linkNoteByUid, setLinkNoteByUid] = useState<Record<string, string>>({});
+  const [copiedLinkUid, setCopiedLinkUid] = useState('');
   const currentLang = String(t('lang_code') || 'en');
 
   useEffect(() => {
     getAdminProducts()
-      .then((data) => setProducts(data || []))
+      .then((data) => {
+        setProducts(data || []);
+        getCustomPackageLinks().then(setCustomLinks).catch(() => {});
+      })
       .catch((err: Error) => {
         const msg = err?.message || '';
         if (msg.includes('Access denied') || msg.includes('403') || msg.toLowerCase().includes('forbidden')) {
@@ -88,7 +109,14 @@ function AdminProducts() {
       .finally(() => setLoading(false));
   }, []);
 
-  const packageProducts = products.filter((p) => !p.is_add_on && !isSpecialPackage(p));
+  const packageProducts = products.filter((p) => !p.is_add_on && !isSpecialPackage(p) && !isCustomPackage(p));
+  // Musteriye ozel paketler: ilk linki en yeni olan once (linkler en yenisi once geliyor, sonuncusu ilk link).
+  const firstLinkAt = (p: AdminProduct) => {
+    const links = customLinks[p.uid] || [];
+    return links.length ? links[links.length - 1].created_at : '';
+  };
+  const customProducts = products.filter((p) => !p.is_add_on && isCustomPackage(p))
+    .sort((a, b) => firstLinkAt(b).localeCompare(firstLinkAt(a)));
   const specialProducts = products.filter((p) => !p.is_add_on && isSpecialPackage(p))
     .sort((a, b) => b.priority - a.priority || a.price - b.price);
   const addOnProducts = products.filter((p) => p.is_add_on && !isUpgrade(p));
@@ -504,12 +532,151 @@ function AdminProducts() {
       : `${at('admin.products.adsSetOptional', 'Shown on the guest page of events with these packages that did not buy their own ad zone; with "No advertising" nothing is shown', 'Показується на сторінці гостей подій із цими пакетами, які не купили власний рекламний блок; з «Без реклами» нічого не показується')}: ${names}.`;
   };
 
+  // Musteriye ozel paket (Fatih 7 Aralik 2026): secilen paketin kopyasini ve ilk linkini olusturur. Yeni paket
+  // listenin basina gelir; limitleri asagidaki paket formuyla duzenlenir.
+  const onCreateCustomPackage = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!customBase || !customName.trim()) {
+      setCustomCreateResult({ ok: false, message: at('admin.products.custom.required', 'Choose a base package and enter a package name.', 'Оберіть базовий пакет і введіть назву пакета.') });
+      return;
+    }
+    setCustomCreating(true);
+    setCustomCreateResult(null);
+    try {
+      const created = await createCustomPackage({ base_product_uid: customBase, name: customName.trim(), client_note: customNote.trim() });
+      const [list, links] = await Promise.all([getAdminProducts(), getCustomPackageLinks()]);
+      setProducts(list || []);
+      setCustomLinks(links || {});
+      setNewCustomUid(created.product_uid);
+      setCustomName('');
+      setCustomNote('');
+      setCustomCreateResult({ ok: true, message: at('admin.products.custom.created', 'Package created. Set its limits below, then send the link to the client.', 'Пакет створено. Налаштуйте ліміти нижче, потім надішліть посилання клієнту.') });
+    } catch (err) {
+      setCustomCreateResult({ ok: false, message: err instanceof Error ? err.message : at('admin.products.custom.createFailed', 'Could not create the package.', 'Не вдалося створити пакет.') });
+    } finally {
+      setCustomCreating(false);
+    }
+  };
+
+  const runLinkAction = async (key: string, action: () => Promise<unknown>, okMessage: string) => {
+    setLinkBusyByUid((prev) => ({ ...prev, [key]: true }));
+    setLinkResultByUid((prev) => ({ ...prev, [key]: { ok: true, message: '' } }));
+    try {
+      await action();
+      setCustomLinks(await getCustomPackageLinks());
+      setLinkResultByUid((prev) => ({ ...prev, [key]: { ok: true, message: okMessage } }));
+    } catch (err) {
+      setLinkResultByUid((prev) => ({ ...prev, [key]: { ok: false, message: err instanceof Error ? err.message : at('admin.products.custom.linkFailed', 'Something went wrong. Please try again.', 'Щось пішло не так. Спробуйте ще раз.') } }));
+    } finally {
+      setLinkBusyByUid((prev) => ({ ...prev, [key]: false }));
+    }
+  };
+
+  const copyCustomLink = async (link: CustomPackageLink) => {
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setCopiedLinkUid(link.uid);
+      window.setTimeout(() => setCopiedLinkUid((uid) => (uid === link.uid ? '' : uid)), 2000);
+    } catch {
+      window.prompt(at('admin.products.custom.copyPrompt', 'Copy the link:', 'Скопіюйте посилання:'), link.url);
+    }
+  };
+
+  const formatAdminDate = (iso?: string) => (iso
+    ? new Date(iso).toLocaleString(currentLang === 'uk' ? 'uk-UA' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '');
+
+  const renderCustomLinks = (product: AdminProduct) => {
+    const links = customLinks[product.uid] || [];
+    const hasOpen = links.some((l) => l.state === 'open');
+    const busyNew = Boolean(linkBusyByUid[product.uid]);
+    const newResult = linkResultByUid[product.uid];
+    return (
+      <div className="admin-custom-links">
+        <p className="admin-custom-links-title">{at('admin.products.custom.links', 'Client link', 'Посилання для клієнта')}</p>
+        {links.length === 0 && (
+          <p className="admin-product-field-hint">{at('admin.products.custom.noLinks', 'No link yet.', 'Посилання ще немає.')}</p>
+        )}
+        {links.map((link) => {
+          const result = linkResultByUid[link.uid];
+          return (
+            <div key={link.uid} className={`admin-custom-link is-${link.state}`}>
+              <div className="admin-custom-link-head">
+                <span className={`admin-custom-link-pill admin-custom-link-pill-${link.state}`}>
+                  {link.state === 'open'
+                    ? at('admin.products.custom.stateOpen', 'Waiting for the client', 'Очікує на клієнта')
+                    : link.state === 'claimed'
+                      ? at('admin.products.custom.stateClaimed', 'Activated', 'Активовано')
+                      : at('admin.products.custom.stateRevoked', 'Cancelled', 'Скасовано')}
+                </span>
+                <span className="admin-custom-link-date">{formatAdminDate(link.created_at)}</span>
+              </div>
+              {link.client_note && <p className="admin-custom-link-note">{link.client_note}</p>}
+              {link.state === 'open' && (
+                <div className="admin-custom-link-row">
+                  <input className="admin-product-input admin-custom-link-url" value={link.url} readOnly onFocus={(e) => e.currentTarget.select()} />
+                  <button type="button" className="admin-product-save-btn" onClick={() => copyCustomLink(link)}>
+                    {copiedLinkUid === link.uid ? at('admin.products.custom.copied', 'Copied', 'Скопійовано') : at('admin.products.custom.copy', 'Copy', 'Копіювати')}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-custom-link-cancel"
+                    disabled={Boolean(linkBusyByUid[link.uid])}
+                    onClick={() => runLinkAction(link.uid, () => revokeCustomPackageLink(link.uid), at('admin.products.custom.revoked', 'Link cancelled.', 'Посилання скасовано.'))}
+                  >
+                    {at('admin.products.custom.cancelLink', 'Cancel link', 'Скасувати посилання')}
+                  </button>
+                </div>
+              )}
+              {link.state === 'claimed' && (
+                <p className="admin-custom-link-claimed">
+                  {at('admin.products.custom.claimedBy', 'Activated by', 'Активував')}{' '}
+                  <strong>{link.claimed_by_name || link.claimed_by_email}</strong>
+                  {link.claimed_by_name && link.claimed_by_email ? ` (${link.claimed_by_email})` : ''}
+                  {' · '}{formatAdminDate(link.claimed_at)}
+                </p>
+              )}
+              {result?.message && <span className={result.ok ? 'admin-product-save-ok' : 'admin-product-save-error'}>{result.message}</span>}
+            </div>
+          );
+        })}
+        {!hasOpen && (
+          <div className="admin-custom-link-new">
+            <input
+              className="admin-product-input"
+              placeholder={at('admin.products.custom.notePlaceholder', 'Note for this link (client, contact), optional', 'Примітка до посилання (клієнт, контакт), необовʼязково')}
+              value={linkNoteByUid[product.uid] || ''}
+              onChange={(e) => setLinkNoteByUid((prev) => ({ ...prev, [product.uid]: e.target.value }))}
+            />
+            <button
+              type="button"
+              className="admin-product-save-btn"
+              disabled={busyNew}
+              onClick={() => runLinkAction(product.uid, async () => {
+                await createCustomPackageLink(product.uid, (linkNoteByUid[product.uid] || '').trim());
+                setLinkNoteByUid((prev) => ({ ...prev, [product.uid]: '' }));
+              }, at('admin.products.custom.linkCreated', 'New link created.', 'Нове посилання створено.'))}
+            >
+              {at('admin.products.custom.newLink', 'Create a new link', 'Створити нове посилання')}
+            </button>
+            {newResult?.message && <span className={newResult.ok ? 'admin-product-save-ok' : 'admin-product-save-error'}>{newResult.message}</span>}
+            <p className="admin-product-field-hint">
+              {at('admin.products.custom.newLinkHint', 'A new link opens one more event with this package, for example for another client with the same terms.', 'Нове посилання відкриває ще одну подію з цим пакетом, наприклад для іншого клієнта з тими самими умовами.')}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const packageForm = (product: AdminProduct) => (
     <form className="admin-product-form" onSubmit={(e) => onSubmitProduct(e, product)}>
       <div className="admin-product-card-top">
         <div>
           <span className="admin-product-kind-badge">
-            {isSpecialPackage(product)
+            {isCustomPackage(product)
+              ? at('admin.products.customPackage', 'Client package', 'Пакет для клієнта')
+              : isSpecialPackage(product)
               ? at('admin.products.specialPackage', 'Special package', 'Спеціальний пакет')
               : at('admin.products.corePackage', 'Core package', 'Основний пакет')}
           </span>
@@ -519,6 +686,8 @@ function AdminProducts() {
         </div>
         <p className="admin-product-price">₴{product.price.toFixed(2)}</p>
       </div>
+
+      {isCustomPackage(product) && renderCustomLinks(product)}
 
       {isSpecialPackage(product) && renderAddonEnabledToggle(
         product,
@@ -542,6 +711,13 @@ function AdminProducts() {
           <span className="admin-product-field-label">{at('admin.products.packageDescriptionUk', 'Package Description (UK)', 'Опис пакета (UK)')}</span>
           <textarea name="display_description_uk" className="admin-product-input admin-product-textarea" defaultValue={product.display_description_uk || ''} />
         </label>
+        {isCustomPackage(product) ? (
+          // Musteri paketi Services & Prices kartinda gorunmez: madde alanlari yok. Link sayfasi ad, aciklama ve
+          // asagidaki limitlerden yazilir.
+          <p className="admin-product-field-hint">
+            {at('admin.products.custom.clientSees', 'On the link page the client sees the package name, the description and the limits below (storage, photos, guests, albums, collaborators, periods). The price is not shown to the client.', 'На сторінці посилання клієнт бачить назву пакета, опис і ліміти нижче (місце, фото, гості, альбоми, співорганізатори, періоди). Ціна клієнту не показується.')}
+          </p>
+        ) : (<>
         <label className="admin-product-field">
           <span className="admin-product-field-label">{at('admin.products.packageBulletsEn', 'Package Bullets (EN, one line per item)', 'Пункти пакета (EN, один пункт на рядок)')}</span>
           <textarea name="display_bullets_en" className="admin-product-input admin-product-textarea" defaultValue={product.display_bullets_en || ''} />
@@ -564,10 +740,19 @@ function AdminProducts() {
         <p className="admin-product-field-hint">
           {at('admin.products.moreBulletsHint', 'Shown under the bullets when the visitor clicks "What else is included?". Leave empty to hide the link.', 'Показується під пунктами, коли відвідувач натискає «Що ще у пропозиції?». Залиште порожнім, щоб приховати посилання.')}
         </p>
+        </>)}
         <label className="admin-product-field">
-          <span className="admin-product-field-label">{at('admin.products.packagePrice', 'Package Price', 'Ціна пакета')}</span>
+          <span className="admin-product-field-label">
+            {isCustomPackage(product)
+              ? at('admin.products.custom.price', 'Agreed price (for the order record)', 'Узгоджена ціна (для запису замовлення)')
+              : at('admin.products.packagePrice', 'Package Price', 'Ціна пакета')}
+          </span>
           <input name="price" type="number" min={0} step="0.01" className="admin-product-input" defaultValue={product.price} />
         </label>
+        {isCustomPackage(product) ? (
+          // Musteri paketi hicbir listede gorunmez; sira alani anlamsiz ama payload onu bekliyor.
+          <input type="hidden" name="priority" value={product.priority || 1} />
+        ) : (<>
         <label className="admin-product-field">
           <span className="admin-product-field-label">{at('admin.products.priority', 'Display order', 'Порядок відображення')}</span>
           <input name="priority" type="number" min={1} step="1" className="admin-product-input" defaultValue={product.priority} />
@@ -579,6 +764,7 @@ function AdminProducts() {
             'Більші числа показуються першими на сторінці «Послуги та ціни». Щоб приховати продукт, використовуйте перемикач, а не це поле.',
           )}
         </p>
+        </>)}
         <label className="admin-product-field">
           <span className="admin-product-field-label">{at('admin.products.numberOfGuests', 'Number of Guests', 'Кількість гостей')}</span>
           <input name="guest_count" type="number" min={-1} step="1" className="admin-product-input" defaultValue={product.options.guest_count} />
@@ -890,6 +1076,58 @@ function AdminProducts() {
                 ))}
               </section>
             )}
+
+            <section className="admin-products-panel">
+              <div className="admin-products-panel-head">
+                <div>
+                  <h2>{at('admin.products.customPackages', 'Packages for clients', 'Пакети для клієнтів')}</h2>
+                  <p>
+                    {at(
+                      'admin.products.customPackagesDesc',
+                      'A personal package for a big client (stadium, festival, company). It is not sold on the website: you send the client a link, and the first person who opens it gets the package with their account. The event is active right away; the payment is taken outside the website (e.g. a LiqPay link). Changing a package later also changes it for the event that was already activated.',
+                      'Персональний пакет для великого клієнта (стадіон, фестиваль, компанія). Він не продається на сайті: ви надсилаєте клієнту посилання, і перша людина, яка його відкриє, отримує пакет у своєму акаунті. Подія активна одразу; оплата відбувається поза сайтом (наприклад, посилання LiqPay). Якщо пізніше змінити пакет, зміни діють і для вже активованої події.',
+                    )}
+                  </p>
+                </div>
+                <span className="admin-products-panel-count">{customProducts.length}</span>
+              </div>
+              <form className="admin-product-card admin-custom-create" onSubmit={onCreateCustomPackage}>
+                <p className="admin-custom-links-title">{at('admin.products.custom.createTitle', 'New package for a client', 'Новий пакет для клієнта')}</p>
+                <div className="admin-product-fields">
+                  <label className="admin-product-field">
+                    <span className="admin-product-field-label">{at('admin.products.custom.base', 'Start from package', 'На основі пакета')}</span>
+                    <select className="admin-product-input" value={customBase} onChange={(e) => setCustomBase(e.target.value)}>
+                      <option value="">{at('admin.products.custom.chooseBase', 'Choose…', 'Оберіть…')}</option>
+                      {[...packageProducts, ...specialProducts].map((p) => (
+                        <option key={p.uid} value={p.uid}>{renderName(p)} (₴{p.price.toFixed(0)})</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="admin-product-field">
+                    <span className="admin-product-field-label">{at('admin.products.custom.name', 'Package name (the client sees it)', 'Назва пакета (бачить клієнт)')}</span>
+                    <input className="admin-product-input" value={customName} maxLength={200} onChange={(e) => setCustomName(e.target.value)} placeholder="Arena Lviv – Final 2027" />
+                  </label>
+                  <label className="admin-product-field">
+                    <span className="admin-product-field-label">{at('admin.products.custom.note', 'Note (only admins see it)', 'Примітка (бачать лише адміни)')}</span>
+                    <input className="admin-product-input" value={customNote} maxLength={2000} onChange={(e) => setCustomNote(e.target.value)} placeholder={at('admin.products.custom.notePlaceholder', 'Note for this link (client, contact), optional', 'Примітка до посилання (клієнт, контакт), необовʼязково')} />
+                  </label>
+                  <p className="admin-product-field-hint">
+                    {at('admin.products.custom.createHint', 'The new package copies the limits, periods, features and texts of the chosen package. You can change all of them after creating it.', 'Новий пакет копіює ліміти, періоди, функції та тексти обраного пакета. Після створення все можна змінити.')}
+                  </p>
+                </div>
+                <div className="admin-product-form-footer">
+                  <button type="submit" className="admin-product-save-btn" disabled={customCreating}>
+                    {customCreating ? at('admin.common.saving', 'Saving...', 'Збереження...') : at('admin.products.custom.create', 'Create package and link', 'Створити пакет і посилання')}
+                  </button>
+                  {customCreateResult && <span className={customCreateResult.ok ? 'admin-product-save-ok' : 'admin-product-save-error'}>{customCreateResult.message}</span>}
+                </div>
+              </form>
+              {customProducts.map((product) => (
+                <article key={product.uid} className={`admin-product-card${product.uid === newCustomUid ? ' admin-product-card-new' : ''}`}>
+                  {packageForm(product)}
+                </article>
+              ))}
+            </section>
 
             {activeAdsSet && (
               <section className="admin-products-panel">

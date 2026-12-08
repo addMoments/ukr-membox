@@ -1,0 +1,59 @@
+/* Musteriye ozel paket talep sayfasi (Fatih 7 Aralik 2026): kayit formunun ustundeki paket ozeti. */
+.custom-claim-package {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #e7e5e4;
+  border-radius: 16px;
+  background: #fafaf9;
+  text-align: left;
+}
+
+.custom-claim-badge {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #ecfccb;
+  color: #3f6212;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.custom-claim-name {
+  margin: 0.55rem 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.custom-claim-desc {
+  margin: 0.35rem 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #57534e;
+}
+
+.custom-claim-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.custom-claim-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #292524;
+}
+
+.custom-claim-list li i {
+  color: #65a30d;
+  font-size: 12px;
+}
+
+.custom-claim-activate {
+  width: 100%;
+}

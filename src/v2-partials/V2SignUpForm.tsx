@@ -15,9 +15,15 @@ interface V2SignUpFormProps {
   // linkleriyle birlikte gosterilir; gonderim surerken dugme kilitlenir.
   notice?: ReactNode;
   busy?: boolean;
+  // Musteri paketi talep sayfasi (Fatih 7 Aralik 2026): kendi basligi, formun ustunde paket ozeti ve
+  // girisin sayfaya geri donmesi (/signin?next=...).
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  intro?: ReactNode;
+  signInTo?: string;
 }
 
-function V2SignUpForm({ onSubmit, prefillEmail, emailReadOnly, hideGoogleButton, notice, busy = false }: V2SignUpFormProps) {
+function V2SignUpForm({ onSubmit, prefillEmail, emailReadOnly, hideGoogleButton, notice, busy = false, title, subtitle, intro, signInTo = '/signin' }: V2SignUpFormProps) {
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = parse_submit_event(e);
@@ -59,8 +65,9 @@ function V2SignUpForm({ onSubmit, prefillEmail, emailReadOnly, hideGoogleButton,
           </div>
 
           <div className="v2-auth-body">
-            <h2 className="v2-auth-title">{t('auth.createAccount')}</h2>
-            <p className="v2-auth-subtitle">{t('auth.createAccountSubtitle')}</p>
+            <h2 className="v2-auth-title">{title ?? t('auth.createAccount')}</h2>
+            <p className="v2-auth-subtitle">{subtitle ?? t('auth.createAccountSubtitle')}</p>
+            {intro}
             {notice && <div className="v2-auth-notice" role="alert">{notice}</div>}
 
             <form className="v2-auth-form" onSubmit={handleSubmit}>
@@ -184,7 +191,7 @@ function V2SignUpForm({ onSubmit, prefillEmail, emailReadOnly, hideGoogleButton,
 
             <div className="v2-auth-link-section">
               {t('auth.alreadyHaveAccount')}
-              <Link to="/signin" className="v2-auth-link">
+              <Link to={signInTo} className="v2-auth-link">
                 {t('auth.signIn')}
               </Link>
             </div>

@@ -32,6 +32,8 @@ export interface AdminProductOptions {
   // Ozel paketler (Excel madde 6, 18-special-packages.sql): ayri bolumde, acilip kapatilabilir;
   // saklama suresi aktivasyondan itibaren toplam.
   special_package?: boolean;
+  // Musteriye ozel paket (Fatih 7 Aralik 2026, 33-custom-packages.sql): satista yok, tek kullanimlik linkle alinir.
+  custom_package?: boolean;
   storage_from_activation?: boolean;
   // AddMoments reklam grubu (20-special-upgrades-and-ad-sets.sql): school, hero, mini. Ayni gruptaki
   // paketler ayni reklami gosterir.
@@ -107,4 +109,24 @@ export interface AddonUploadUrlResponse {
   key: string;
   expires_in_sec: number;
   required_headers: Record<string, string>;
+}
+
+// Musteriye ozel paketin linki (GET /api/admin/custom-packages). Linki ilk acan kisi paketi alir.
+export interface CustomPackageLink {
+  uid: string;
+  url: string;
+  client_note: string;
+  state: 'open' | 'claimed' | 'revoked';
+  created_at: string;
+  claimed_at?: string;
+  claimed_by_email?: string;
+  claimed_by_name?: string;
+  event_packed_uid?: string;
+  revoked_at?: string;
+}
+
+export interface CreateCustomPackagePayload {
+  base_product_uid: string;
+  name: string;
+  client_note?: string;
 }

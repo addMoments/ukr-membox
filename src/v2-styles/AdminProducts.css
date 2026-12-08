@@ -583,3 +583,126 @@
 .admin-product-card-disabled .admin-product-name {
   filter: grayscale(0.25);
 }
+
+/* Musteriye ozel paketler (Fatih 7 Aralik 2026): olusturma formu ve paket kartindaki link blogu. */
+.admin-custom-create {
+  background: #f8fafc;
+}
+
+.admin-product-card-new {
+  border-color: #a3e635;
+  box-shadow: 0 0 0 3px rgba(163, 230, 53, 0.25);
+}
+
+.admin-custom-links-title {
+  margin: 0 0 0.6rem;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.admin-custom-links {
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.admin-custom-link {
+  padding: 0.7rem 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.admin-custom-link:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.admin-custom-link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.admin-custom-link-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-custom-link-pill-open {
+  background: #fef9c3;
+  color: #854d0e;
+  border-color: #fde68a;
+}
+
+.admin-custom-link-pill-claimed {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
+.admin-custom-link-pill-revoked {
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+.admin-custom-link-date {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.admin-custom-link-note,
+.admin-custom-link-claimed {
+  margin: 0.45rem 0 0;
+  font-size: 13px;
+  color: #334155;
+}
+
+.admin-custom-link-row,
+.admin-custom-link-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.admin-custom-link-url,
+.admin-custom-link-new .admin-product-input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.admin-custom-link-new .admin-product-field-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.admin-custom-link-cancel {
+  min-height: 40px;
+  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background: #fff;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-custom-link-cancel:hover {
+  background: #fef2f2;
+}
+
+.admin-custom-link-cancel:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

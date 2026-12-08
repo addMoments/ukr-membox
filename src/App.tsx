@@ -54,6 +54,7 @@ const EventAlbumEdit = lazy(() => import('./pages/event-detail/album-edit'));
 const Message = lazy(() => import('./pages/message'));
 const EventNew = lazy(() => import('./pages/event-new'));
 const SpecialPackages = lazy(() => import('./pages/special-packages'));
+const CustomPackageClaim = lazy(() => import('./pages/custom-package-claim'));
 const EventCheckout = lazy(() => import('./pages/event-checkout'));
 const CheckoutPending = lazy(() => import('./pages/checkout-pending'));
 const ResetPassword = lazy(() => import('./pages/reset-password'));
@@ -128,6 +129,8 @@ function AppContent() {
           <Route path="/events/services-and-prices/" element={<EventNew />} />
           <Route path="/special-packages" element={<SpecialPackages />} />
           <Route path="/special-packages/" element={<SpecialPackages />} />
+          {/* Musteriye ozel paket linki (Fatih 7 Aralik 2026); canli .htaccess special-packages/* yolunu zaten SPA'ya verir. */}
+          <Route path="/special-packages/claim/:token" element={<CustomPackageClaim />} />
           <Route path="/checkout" element={<EventCheckout />} />
           <Route path="/checkout/pending/:encPackedUID" element={<CheckoutPending />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />

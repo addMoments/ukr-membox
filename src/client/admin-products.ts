@@ -5,6 +5,8 @@ import {
   AddonUploadUrlResponse,
   AdminProduct,
   AdminProductOptions,
+  CreateCustomPackagePayload,
+  CustomPackageLink,
   UpdateAdminProductPayload,
 } from '../types/admin-products';
 
@@ -67,6 +69,7 @@ const normalizeOptions = (value: unknown): AdminProductOptions => {
     extra_storage_months: parseNumber(raw.extra_storage_months),
     extra_upload_months: parseNumber(raw.extra_upload_months),
     special_package: parseBoolean(raw.special_package),
+    custom_package: parseBoolean(raw.custom_package),
     storage_from_activation: parseBoolean(raw.storage_from_activation),
     addmoments_ads_set: optionalString(raw.addmoments_ads_set),
     album_count: parseNumber(raw.album_count),
@@ -222,4 +225,59 @@ export function validateAddonImageFile(file: File): string | null {
   }
 
   return null;
+}
+
+// Musteriye ozel paketler (Fatih 7 Aralik 2026). Urun satirlari getAdminProducts'ta (options.custom_package);
+// linkler ayri listede, urun uid'ine gore gruplu, en yenisi once.
+export async function getCustomPackageLinks(): Promise<Record<string, CustomPackageLink[]>> {
+  try {
+    const res = await authFetch(`${SERV_ROOT}/api/admin/custom-packages`, {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+    });
+    const data = await parseJsonOrThrow(res, 'GET /api/admin/custom-packages');
+    return (data && typeof data === 'object' ? data : {}) as Record<string, CustomPackageLink[]>;
+  } catch (err) {
+    return mapAdminFetchError(err);
+  }
+}
+
+export async function createCustomPackage(payload: CreateCustomPackagePayload): Promise<{ product_uid: string; product_id: string; link: CustomPackageLink }> {
+  try {
+    const res = await authFetch(`${SERV_ROOT}/api/admin/custom-packages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'manual',
+    });
+    return (await parseJsonOrThrow(res, 'POST /api/admin/custom-packages')) as { product_uid: string; product_id: string; link: CustomPackageLink };
+  } catch (err) {
+    return mapAdminFetchError(err);
+  }
+}
+
+export async function createCustomPackageLink(productUID: string, clientNote: string): Promise<CustomPackageLink> {
+  try {
+    const res = await authFetch(`${SERV_ROOT}/api/admin/custom-packages/${productUID}/links`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ client_note: clientNote }),
+      redirect: 'manual',
+    });
+    return (await parseJsonOrThrow(res, 'POST /api/admin/custom-packages/links')) as CustomPackageLink;
+  } catch (err) {
+    return mapAdminFetchError(err);
+  }
+}
+
+export async function revokeCustomPackageLink(linkUID: string): Promise<void> {
+  try {
+    await authFetch(`${SERV_ROOT}/api/admin/custom-packages/links/${linkUID}/revoke`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+    });
+  } catch (err) {
+    mapAdminFetchError(err);
+  }
 }
