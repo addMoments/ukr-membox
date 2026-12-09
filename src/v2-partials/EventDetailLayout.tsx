@@ -29,6 +29,7 @@ function EventDetailLayout({ children }: EventDetailLayoutProps) {
   const [extendModalOpen, setExtendModalOpen] = useState(false);
   // Free pakette ayni modal uzatmasiz bilgi bildirimi olarak acilir (musteri 19 Kasim).
   const [isFreeEvent, setIsFreeEvent] = useState(false);
+  const [canUpgrade, setCanUpgrade] = useState(false);
   const closeExtendModal = useCallback(() => setExtendModalOpen(false), []);
 
   // Ne: Host event detayi ve sidebar event listesini PostgREST'ten ceker.
@@ -59,20 +60,31 @@ function EventDetailLayout({ children }: EventDetailLayoutProps) {
     fetchData();
   }, [fetchData]);
 
-  // Ne: Backend should_show_extend_prompt=true dondugunde ya da mail linkindeki ?prompt=extend ile
-  //     uzatma modal'ini acar; once etkinligin paketine bakar.
-  // Nasil: Paket yukseltme secenekleri ucundan (current_package) okunur; free ise modal uzatmasiz
-  //        bildirim olarak acilir. Uc hata verirse normal uzatma modal'i acilir.
-  // Neden: Free'de uzatma yok (backend de reddeder); host yalniz kalan sureyi ve yukseltme yolunu gorur.
+  // Ne: Saklama suresinin son 14 gununde (should_show_extend_prompt) ya da eski mail linkindeki ?prompt=extend ile
+  //     silme bildirimini acar; once etkinligin paketine ve satilabilen yukseltmelerine bakar.
+  // Nasil: Yukseltme secenekleri ucundan (current_package, options, window_open) okunur. Free ise free bildirimi,
+  //        degilse yukseltme varsa "See upgrade options" dugmeli, yoksa (ozel musteri paketi) yalniz bilgi.
+  //        Ucretli bildirim ayni sekmede etkinlik basina bir kez acilir (artik uzatma ile kapanmiyor).
+  // Neden: Ucretsiz "1 ay uzat" kalkti (Fatih 8 Aralik 2026); sure yalniz ucretli yukseltmeyle uzar.
   const wantsExtendPrompt = !!event.uid
     && (!!event.should_show_extend_prompt || searchParams.get('prompt') === 'extend');
   useEffect(() => {
     if (!wantsExtendPrompt || !packedUid) return undefined;
     let cancelled = false;
+    const seenKey = `am_expiry_notice_${packedUid}`;
     fetchUpgradeOptions(packedUid)
-      .then((res) => !cancelled && setIsFreeEvent(res?.current_package?.id === FREE_PACKAGE_ID))
-      .catch(() => !cancelled && setIsFreeEvent(false))
-      .finally(() => !cancelled && setExtendModalOpen(true));
+      .then((res) => {
+        if (cancelled) return;
+        const free = res?.current_package?.id === FREE_PACKAGE_ID;
+        setIsFreeEvent(free);
+        setCanUpgrade(!!res?.window_open && (res?.options || []).length > 0);
+        if (!free) {
+          if (sessionStorage.getItem(seenKey)) return;
+          sessionStorage.setItem(seenKey, '1');
+        }
+        setExtendModalOpen(true);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -102,31 +114,6 @@ function EventDetailLayout({ children }: EventDetailLayoutProps) {
     if (!dateStr) return '';
     const date = new Date(dateStr);
     return date.toLocaleDateString(t('lang_code'), { month: 'long', day: 'numeric', year: 'numeric' });
-  };
-
-  // Ne: Uzatma basarili oldugunda lokal event state'ini gunceller.
-  // Nasil: Yeni storage_until ile birlikte should_show_extend_prompt'u false yapip ayni event'in modali tekrar acmasini onler.
-  // Neden: Backend cevabi sadece storage_until tasiyor; tam refetch yerine lokal merge daha hizli ve kullanici hemen yeni tarihi gorur.
-  const handleExtendSuccess = (storageUntil: string) => {
-    setEvent((prev) => ({
-      ...prev,
-      storage_until: storageUntil,
-      should_show_extend_prompt: false,
-    }));
-  };
-
-  // Ne: 409 ALREADY_EXTENDED veya EXTEND_REJECTED durumlarinda butun event verisini tazeler.
-  // Nasil: useCallback ile referansi stabil olan fetchData yeniden cagirilir.
-  // Neden: Backend ile state senkronu garantilensin (bu durumlar genelde lokal state'in eskidigi anlamina gelir).
-  const handleExtendRefetch = () => {
-    fetchData();
-  };
-
-  // Ne: 410 EVENT_CLOSED durumunda kullaniciyi event listesine yonlendirir.
-  // Nasil: navigate('/events') ile redirect; mevcut sayfa zaten kapanmis bir event icin gecerli degil.
-  // Neden: Kapali event'te kalmak anlamsiz; kullanici ya baska event'e gecsin ya da services-and-prices'a yonlendirilsin.
-  const handleEventClosed = () => {
-    navigate('/events');
   };
 
   return (
@@ -172,10 +159,8 @@ function EventDetailLayout({ children }: EventDetailLayoutProps) {
         open={extendModalOpen}
         packedUid={packedUid || ''}
         onClose={closeExtendModal}
-        onSuccess={handleExtendSuccess}
-        onRefetch={handleExtendRefetch}
-        onEventClosed={handleEventClosed}
         isFree={isFreeEvent}
+        canUpgrade={canUpgrade}
         storageUntil={event.storage_until}
       />
 

@@ -37,6 +37,7 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
   const [showInviteToast, setShowInviteToast] = useState(false);
   // Paketin collaborator siniri (Fatih 1 Aralik 2026: Mini 0, Classic 3); null = sinirsiz ya da bilinmiyor.
   const [collabLimit, setCollabLimit] = useState<number | null>(null);
+  const [upgradable, setUpgradable] = useState(false);
   const [inviteError, setInviteError] = useState('');
   // Fatih 7 Aralik "Delete Collaborators: it is not existing": silme butonu masaustunde yalniz hover'da
   // gorunuyordu. Artik hep gorunur, satir icinde onay ister; silinenler sayfa yenilenmeden sayactan duser.
@@ -56,7 +57,11 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
   useEffect(() => {
     if (!packedUid) return;
     let alive = true;
-    fetchPackageLimits(packedUid).then((limits) => { if (alive) setCollabLimit(limits.collaborators); });
+    fetchPackageLimits(packedUid).then((limits) => {
+      if (!alive) return;
+      setCollabLimit(limits.collaborators);
+      setUpgradable(limits.upgradable);
+    });
     return () => { alive = false; };
   }, [packedUid]);
 
@@ -215,8 +220,13 @@ function EventCollaboratorsInner({ event }: { event: Event }) {
           <p className="collab-invite-note">
             <i className="fa-solid fa-circle-info" />
             <span>
-              {collabLimitText(collabLimit)}{' '}
-              <Link to={`/event/${packedUid}/upgrade`} className="collab-limit-link">{textOr('collaborators.limit.upgrade', 'Upgrade', 'Покращити')}</Link>
+              {collabLimitText(collabLimit)}
+              {upgradable && (
+                <>
+                  {' '}
+                  <Link to={`/event/${packedUid}/upgrade`} className="collab-limit-link">{textOr('collaborators.limit.upgrade', 'Upgrade', 'Покращити')}</Link>
+                </>
+              )}
             </span>
           </p>
         ) : (<>

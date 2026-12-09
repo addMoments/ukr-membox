@@ -783,7 +783,7 @@ function AdminProducts() {
         </label>
         <label className="admin-product-field">
           <span className="admin-product-field-label">{at('admin.products.guestStorageGb', 'Storage per guest (GB)', 'Місце на гостя (ГБ)')}</span>
-          <input name="guest_storage_gb" type="number" min={-1} step="1" className="admin-product-input" defaultValue={product.options.guest_storage_gb} />
+          <input name="guest_storage_gb" type="number" min={-1} step="any" className="admin-product-input" defaultValue={product.options.guest_storage_gb} />
         </label>
         <label className="admin-product-field">
           <span className="admin-product-field-label">{at('admin.products.albumCount', 'Albums (including the main album)', 'Альбоми (разом з основним)')}</span>

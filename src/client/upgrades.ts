@@ -115,6 +115,8 @@ export const upgradeErrorCode = (err: unknown): string | null => {
 export interface PackageLimits {
   albums: number | null;
   collaborators: number | null;
+  // Satilabilen yukseltme var mi: yoksa (ozel musteri paketi, Fatih 8 Aralik 2026) sinir notunda "Upgrade" linki yok.
+  upgradable: boolean;
 }
 
 const limitValue = (value: unknown): number | null => {
@@ -126,8 +128,12 @@ export const fetchPackageLimits = async (packedUid: string): Promise<PackageLimi
   try {
     const res = await fetchUpgradeOptions(packedUid);
     const options = res?.current_package?.options || {};
-    return { albums: limitValue(options.album_count), collaborators: limitValue(options.collaborator_count) };
+    return {
+      albums: limitValue(options.album_count),
+      collaborators: limitValue(options.collaborator_count),
+      upgradable: !!res?.window_open && (res?.options || []).length > 0,
+    };
   } catch {
-    return { albums: null, collaborators: null };
+    return { albums: null, collaborators: null, upgradable: false };
   }
 };

@@ -52,6 +52,7 @@ function EventAlbumsInner({ event }: { event: Event }) {
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   // Paketin album siniri (Fatih 1 Aralik 2026); null = sinirsiz ya da bilinmiyor (sunucu yine korur).
   const [albumLimit, setAlbumLimit] = useState<number | null>(null);
+  const [upgradable, setUpgradable] = useState(false);
   const selfUidRef = useRef<string | null>(null);
   const langCode = t('lang_code');
 
@@ -99,7 +100,11 @@ function EventAlbumsInner({ event }: { event: Event }) {
   useEffect(() => {
     if (!packedUid) return;
     let alive = true;
-    fetchPackageLimits(packedUid).then((limits) => { if (alive) setAlbumLimit(limits.albums); });
+    fetchPackageLimits(packedUid).then((limits) => {
+      if (!alive) return;
+      setAlbumLimit(limits.albums);
+      setUpgradable(limits.upgradable);
+    });
     return () => { alive = false; };
   }, [packedUid]);
 
@@ -240,8 +245,13 @@ function EventAlbumsInner({ event }: { event: Event }) {
         <p className="albums-limit-note">
           <i className="fa-solid fa-circle-info" aria-hidden="true" />
           <span>
-            {albumLimitText(albumLimit)}{' '}
-            <Link to={`/event/${packedUid}/upgrade`}>{textOr('albums.limit.upgrade', 'Upgrade', 'Покращити')}</Link>
+            {albumLimitText(albumLimit)}
+            {upgradable && (
+              <>
+                {' '}
+                <Link to={`/event/${packedUid}/upgrade`}>{textOr('albums.limit.upgrade', 'Upgrade', 'Покращити')}</Link>
+              </>
+            )}
           </span>
         </p>
       )}

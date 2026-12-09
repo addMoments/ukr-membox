@@ -1,98 +1,44 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '../packages/i18n';
 import { textOr } from '../utils/admin_i18n';
-import {
-  extendStorage,
-  isAlreadyExtendedError,
-  isExtendForbiddenError,
-  isExtendRejectedError,
-} from '../client/event-storage';
-import { isEventClosedError } from '../utils/guestInitError';
-import { showToast } from '../v2-components/V2Toast';
 import '../v2-styles/V2ExtendStorageModal.css';
 
 interface V2ExtendStorageModalProps {
   open: boolean;
   packedUid: string;
   onClose: () => void;
-  onSuccess: (storageUntil: string) => void;
-  onRefetch: () => void;
-  onEventClosed: () => void;
-  // Free paket (musteri 19 Kasim): uzatma yok; kalan gun + yukseltme son tarihi, dugme yok, 9 sn'de kapanir.
+  // Free paket (musteri 19 Kasim): kalan gun + yukseltme son tarihi, dugme yok, 9 sn'de kapanir.
   isFree?: boolean;
+  // Ucretli etkinlikte satilabilen yukseltme (paket ya da ek galeri suresi) var mi. Ozel musteri paketlerinde yok.
+  canUpgrade?: boolean;
   storageUntil?: string | null;
 }
 
 // Free bildirimi kendiliginden kapanmadan once ekranda kalma suresi (musteri: 5 sn, 19 Kasim 21:06'dan beri 9 sn).
 const FREE_NOTICE_MS = 9000;
 
-// Ne: extendStorage namespace'i icin tum fallback metinleri (en/uk).
-// Nasil: i18n S3'ten yukledigi icin lokal lang dosyasi guncellense bile build ortaminda key bulunamayabiliyor; t() o durumda raw key'i (orn. "extendStorage.modalTitle") donuyor. Bu yuzden burada hardcoded fallback tutuyoruz.
-// Neden: i18n cache'i yenilenene kadar UI'da raw key gorunmesin; dile gore Ukraynaca/Ingilizce metin dogru gozuksun.
-const FALLBACKS: Record<string, { en: string; uk: string }> = {
-  'extendStorage.modalTitle': {
-    en: 'Your event will be deleted in 14 days',
-    uk: 'Ваш івент буде видалено через 14 днів',
-  },
-  'extendStorage.modalMessage': {
-    en: 'After the storage period ends, the event and all of its data will be removed from the system. You can extend it for one more month using the button below. NOTE: Extension is a one-time only option.',
-    uk: 'Після завершення періоду зберігання івент та всі його дані будуть видалені з системи. Ви можете продовжити його ще на один місяць, натиснувши кнопку нижче. УВАГА: Продовження доступне лише один раз.',
-  },
-  'extendStorage.cancel': { en: 'Cancel', uk: 'Скасувати' },
-  'extendStorage.extend': { en: 'Extend 1 month', uk: 'Продовжити на 1 місяць' },
-  'extendStorage.extending': { en: 'Extending...', uk: 'Продовження...' },
-  'extendStorage.toastSuccess': {
-    en: 'Storage period extended by 1 month',
-    uk: 'Період зберігання продовжено на 1 місяць',
-  },
-  'extendStorage.toastAlreadyExtended': {
-    en: 'This event has already been extended',
-    uk: 'Цей івент вже було продовжено',
-  },
-  'extendStorage.toastRejected': {
-    en: 'Extension failed (the period may have expired)',
-    uk: 'Не вдалося продовжити (можливо, термін минув)',
-  },
-  'extendStorage.toastClosed': {
-    en: 'This event has been closed',
-    uk: 'Цей івент закрито',
-  },
-  'extendStorage.toastForbidden': {
-    en: "You don't have permission to extend this event",
-    uk: 'У вас немає дозволу продовжувати цей івент',
-  },
-  'extendStorage.toastUnknown': {
-    en: 'Something went wrong, please try again',
-    uk: 'Щось пішло не так, спробуйте ще раз',
-  },
+// Silme storage_until anindadir (gece yarisi, UTC); kullaniciya son tam gun yazilir.
+const lastDayText = (storageUntil?: string | null): string => {
+  if (!storageUntil) return '';
+  const isUk = t('lang_code') === 'uk';
+  return new Date(new Date(storageUntil).getTime() - 1000)
+    .toLocaleDateString(isUk ? 'uk' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    // Musteri tasarimi (19 Kasim 17:09): "25 листопада 2026 року" ("р." kisaltmasi yerine).
+    .replace(/\s*р\.$/, ' року');
 };
 
-// Ne: t() cagrisini sarip raw key dondugunde dile uygun fallback'e dusen yardimci.
-// Nasil: t(key) sonucunu key ile karsilastirir; ayni ise FALLBACKS tablosundan lang_code'a gore string secer.
-// Neden: S3'ten yuklenmemis cevirilerde bile UI dogru metni gostersin.
-const tr = (key: string): string => {
-  const value = t(key);
-  if (value && value !== key) return value;
-  const lang = t('lang_code');
-  const langKey = lang === 'uk' ? 'uk' : 'en';
-  return FALLBACKS[key]?.[langKey] ?? key;
-};
-
-// Ne: Etkinlik saklama suresini 1 ay uzatma akisini barindiran modal.
-// Nasil: Acildiginda kullanicidan onay alir; "Extend"e basildiginda extendStorage cagirilir; status'a gore parent callback'lerine bildirim verir ve toast gosterir.
-// Neden: Tek bir noktadan API + UX yonetimi yaparak EventDetailLayout temiz kalsin; site design dili (lavanta accent, pill buton, blur backdrop) ile tutarli olsun.
+// Ne: Saklama suresi bitmek uzereyken (son 14 gun) etkinlik sayfasinda acilan bildirim.
+// Ucretsiz "1 ay uzat" dugmesi Fatih 8 Aralik 2026 ile kalkti ("we should not have this in general"); ucretli
+// etkinlikte yerine yukseltme sayfasina giden dugme var (yukseltme yoksa yalniz bilgi), free'de eski bildirim.
 function V2ExtendStorageModal({
   open,
   packedUid,
   onClose,
-  onSuccess,
-  onRefetch,
-  onEventClosed,
   isFree = false,
+  canUpgrade = false,
   storageUntil,
 }: V2ExtendStorageModalProps) {
-  const [submitting, setSubmitting] = useState(false);
 
   // Free bildirimi 9 sn sonra kendiliginden kapanir; X ve arka plana tiklama yine calisir.
   useEffect(() => {
@@ -104,11 +50,11 @@ function V2ExtendStorageModal({
   useEffect(() => {
     if (!open) return undefined;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [open, submitting, onClose]);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -124,13 +70,7 @@ function V2ExtendStorageModal({
   if (isFree) {
     // Silme storage_until anindadir (gece yarisi, UTC); kullaniciya son tam gun yazilir: 19 Kasim'da baslayan
     // 7 gunluk free 26 Kasim 00:00'da silinir, son gun 25 Kasim (musteri ornegi: 1 Kasim -> 7 Kasim).
-    const isUk = t('lang_code') === 'uk';
-    const date = storageUntil
-      ? new Date(new Date(storageUntil).getTime() - 1000)
-        .toLocaleDateString(isUk ? 'uk' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-        // Musteri tasarimi (19 Kasim 17:09): "25 листопада 2026 року" ("р." kisaltmasi yerine).
-        .replace(/\s*р\.$/, ' року')
-      : '';
+    const date = lastDayText(storageUntil);
     const message = textOr(
       'extendStorage.free.message',
       '{{link}} {{date}} to keep your memories longer.',
@@ -183,49 +123,23 @@ function V2ExtendStorageModal({
     );
   }
 
-  const handleBackdropClick = () => {
-    if (submitting) return;
-    onClose();
-  };
-
-  // Ne: Backend'e uzatma istegini gonderir ve donen status'a gore UI'i yonlendirir.
-  // Nasil: extendStorage cagrir; basariliysa onSuccess+toastSuccess; 409/410/403/diger hatalarinda ilgili helper'larla teshis edip uygun toast ve parent callback'i tetikler.
-  // Neden: Modal kullaniciya net bir geri bildirim verirken parent state'inin dogru senkron olmasini saglasin.
-  const handleExtend = async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      const res = await extendStorage(packedUid);
-      onSuccess(res.storage_until);
-      onClose();
-      showToast(tr('extendStorage.toastSuccess'), 'success');
-    } catch (err) {
-      if (isAlreadyExtendedError(err)) {
-        onRefetch();
-        onClose();
-        showToast(tr('extendStorage.toastAlreadyExtended'), 'info');
-      } else if (isExtendRejectedError(err)) {
-        onRefetch();
-        onClose();
-        showToast(tr('extendStorage.toastRejected'), 'error');
-      } else if (isEventClosedError(err)) {
-        onEventClosed();
-        onClose();
-        showToast(tr('extendStorage.toastClosed'), 'error');
-      } else if (isExtendForbiddenError(err)) {
-        onClose();
-        showToast(tr('extendStorage.toastForbidden'), 'error');
-      } else {
-        onClose();
-        showToast(tr('extendStorage.toastUnknown'), 'error');
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const date = lastDayText(storageUntil);
+  const message = canUpgrade
+    ? textOr(
+      'extendStorage.notice.upgrade',
+      'Your event and all of its photos and videos will be removed after {{date}}. To keep it longer, upgrade your package before then.',
+      'Вашу подію та всі її фото й відео буде видалено після {{date}}. Щоб зберігати її довше, покращте пакет до цієї дати.',
+      { date },
+    )
+    : textOr(
+      'extendStorage.notice.download',
+      'Your event and all of its photos and videos will be removed after {{date}}. Please download what you want to keep before then.',
+      'Вашу подію та всі її фото й відео буде видалено після {{date}}. Завантажте все, що хочете зберегти, до цієї дати.',
+      { date },
+    );
 
   return (
-    <div className="extend-modal-overlay" onClick={handleBackdropClick}>
+    <div className="extend-modal-overlay" onClick={onClose}>
       <div
         className="extend-modal"
         role="dialog"
@@ -234,53 +148,33 @@ function V2ExtendStorageModal({
         aria-describedby="extend-modal-message"
         onClick={(e) => e.stopPropagation()}
       >
-        {!submitting && (
-          <button
-            type="button"
-            className="extend-modal-close"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <i className="fa-solid fa-xmark" />
-          </button>
-        )}
+        <button type="button" className="extend-modal-close" onClick={onClose} aria-label="Close">
+          <i className="fa-solid fa-xmark" />
+        </button>
 
         <div className="extend-modal-icon">
           <i className="fa-regular fa-clock" />
         </div>
 
         <h2 id="extend-modal-title" className="extend-modal-title">
-          {tr('extendStorage.modalTitle')}
+          {textOr('extendStorage.notice.title', 'Your event will be deleted soon', 'Вашу подію скоро буде видалено')}
         </h2>
 
-        <p id="extend-modal-message" className="extend-modal-message">
-          {tr('extendStorage.modalMessage')}
-        </p>
+        <p id="extend-modal-message" className="extend-modal-message">{message}</p>
 
         <div className="extend-modal-actions">
-          <button
-            type="button"
-            className="extend-modal-btn extend-modal-btn-secondary"
-            onClick={onClose}
-            disabled={submitting}
-          >
-            {tr('extendStorage.cancel')}
+          <button type="button" className="extend-modal-btn extend-modal-btn-secondary" onClick={onClose}>
+            {textOr('extendStorage.notice.close', 'Close', 'Закрити')}
           </button>
-          <button
-            type="button"
-            className="extend-modal-btn extend-modal-btn-primary"
-            onClick={handleExtend}
-            disabled={submitting}
-          >
-            {submitting ? (
-              <>
-                <span className="extend-modal-spinner" />
-                {tr('extendStorage.extending')}
-              </>
-            ) : (
-              tr('extendStorage.extend')
-            )}
-          </button>
+          {canUpgrade && (
+            <Link
+              to={`/event/${packedUid}/upgrade`}
+              className="extend-modal-btn extend-modal-btn-primary"
+              onClick={onClose}
+            >
+              {textOr('extendStorage.notice.upgradeButton', 'See upgrade options', 'Варіанти покращення')}
+            </Link>
+          )}
         </div>
       </div>
     </div>

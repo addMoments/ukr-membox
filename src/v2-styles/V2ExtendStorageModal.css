@@ -105,6 +105,7 @@
 }
 
 .extend-modal-btn {
+  text-decoration: none;
   flex: 1 1 0;
   min-width: 140px;
   display: inline-flex;
